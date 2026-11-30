@@ -549,7 +549,7 @@ class Bilder:
 
 
 
-def tausch_bild(raus, rein, ziel, titel="", cache="cache/bilder"):
+def tausch_bild(raus, rein, ziel, titel="", cache="cache/bilder", hinweise=None):
     """Tauschpaar als ein PNG (V1.10, Tauschrunde): links RAUS, rechts REIN, Kartenbilder von Scryfall (große Fassung).
     raus/rein: Listen von Kartennamen (Wiederholungen = Anzahl). -> Pfad oder None (ohne Bilder)."""
     from collections import Counter as _C
@@ -594,6 +594,21 @@ def tausch_bild(raus, rein, ziel, titel="", cache="cache/bilder"):
                 if k["anzahl"] > 1:
                     d.text((x + 12, y0 + kopf + kh - 70), f"× {k['anzahl']}", fill=(255, 255, 255), font=f_kopf,
                            stroke_width=3, stroke_fill=(0, 0, 0))
+                h = (hinweise or {}).get(k["name"])
+                if h:
+                    hl = h.lower()
+                    if hl.startswith("frei") or hl.startswith("standardland"):
+                        txt, bg = "SAMMLUNG", (30, 120, 50)
+                    elif hl.startswith("kauf"):
+                        txt, bg = "KAUFEN" + (h[4:].replace(" ab ", " ") if len(h) > 4 else ""), (200, 110, 0)
+                    elif "anderem deck" in hl:
+                        txt, bg = "IN ANDEREM DECK", (40, 90, 160)
+                    else:
+                        txt, bg = h.upper()[:28], (90, 90, 90)
+                    by = y0 + kopf - 20 + kh - 118
+                    d.rounded_rectangle([x + 14, by, x + kw - 14, by + 52], radius=12, fill=bg, outline=(255, 255, 255), width=3)
+                    tw = d.textlength(txt, font=f_klein)
+                    d.text((x + (kw - tw) / 2, by + 11), txt, fill=(255, 255, 255), font=f_klein)
             else:
                 d.text((x + 12, y0 + kopf + 20), "–", fill=farbe, font=f_kopf)
             x += kw + rand

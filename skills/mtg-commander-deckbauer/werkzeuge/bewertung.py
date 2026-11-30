@@ -316,6 +316,18 @@ def _land_nutzer(k):
     return _t(k, "landfall") or bool(re.search(r"whenever a land( you control)? enters", k["tl"]))
 
 
+_FAEHIGKEIT_RX = re.compile(
+    r"copy (it|that ability|target activated ability)|untap (target|another target|all|each) (creatures?|permanents?)"
+    r"|(equipped|enchanted) creature has (deathtouch|haste)|activate abilities of creatures you control as though"
+    r"|creatures you control have haste|deals? (double|triple) that damage|that much damage plus")
+
+
+def _faehigkeit_geber(k):
+    """V1.11: verstärkt eine aktivierte Fähigkeit des Commanders – kopieren (Illusionist's Bracers), enttappen
+    (Thousand-Year Elixir), Eile, Todesberührung/Lebensverknüpfung (Basilisk Collar), Schaden verdoppeln."""
+    return bool(_FAEHIGKEIT_RX.search(k["tl"]))
+
+
 THEMEN = {
     # Schlüssel: (Anzeige, Commander erzeugt, Commander nutzt, Karte gibt, Karte nutzt, Grund-Wörter)
     "tokens": ("Tokens", _rx(r"\bcreates?\b[^.]*\btokens?\b", r"\bmobilize\b", r"\bpopulate\b", r"\bamass\b",
@@ -377,6 +389,9 @@ THEMEN = {
                    re.search(r"create[^.]*\b(treasure|food|clue)\b", k["tl"])),
                lambda k: bool(re.search(r"sacrifice (a|an) (artifact|treasure)", k["tl"])),
                ("Treasure-Quelle", "Artefakt opfern")),
+    # V1.11: Commander mit aktivierter Nicht-Mana-Fähigkeit ({T}: … Schaden, Leben …) – Verstärker bekommen Bezug
+    "faehigkeit": ("Aktivierte Fähigkeit", None, _rx(r"\{t\}: (?!add\b)"),
+                   _faehigkeit_geber, lambda k: False, ("Fähigkeits-Verstärker", "Fähigkeits-Verstärker")),
     "fliegen": ("Flieger", _rx(r"creatures you control (have|gain) flying"), _rx(r"creatures? with flying"),
                 lambda k: "flying" in k["kw"], lambda k: bool(re.search(r"creatures you control (have|gain) flying|"
                                                                         r"creatures? with flying", k["tl"])),

@@ -24,7 +24,7 @@ Befehle
   kauf-status --idee ID <geplant|bestellt|angekommen> [--karte K]     Kaufzeilen einer Idee (oder einer Karte)
   kauf-entfernen --idee ID [--karte K]
   vormerken --idee ID --karte K [--anzahl N] [--hinweis T]  ·  vormerkung-entfernen --idee ID [--karte K]
-  nachziehen --was T --aufgabe T  ·  nachziehen-erledigt <Teiltext>
+  nachziehen --was T --aufgabe T  ·  nachziehen-erledigt <Teiltext>  ·  nachziehen-aendern <Teiltext> [--was T] [--aufgabe T]
   register [--deck D]               Zeile(n) des Deckregisters
   primer [--deck D]                 Primer je Deck und ob er älter ist als der Soll-Stand
   aufwand [--seit …] [--eintragen "<Was>"]   Aufwand der Sitzung (nur Admin; Claude-Code-Transkripte)
@@ -318,7 +318,7 @@ def cmd_vormerken(a):
                      "Hinweis": a.hinweis or ""})
         print(f"vorgemerkt: {a.idee} · {a.anzahl}× {k}")
     csv_schreiben("vormerkungen.csv", VORM_SPALTEN, alle)
-    print("Konflikte (mehr vorgemerkt als frei) meldet der nächste Datenbank-Bau.")
+    print("Konflikte (mehr vorgemerkt als frei) meldet der nächste Datenbank-Bau – deckbau.py baut die Datenbank beim nächsten Aufruf selbst neu.")
 
 
 def cmd_vormerkung_entfernen(a):
@@ -388,6 +388,26 @@ def cmd_nachziehen_erledigt(a):
         zeilen.append("| – | derzeit nichts offen | – |")
     schreibe("10", text[:ab[0]] + "\n".join(zeilen) + ("\n" if block.endswith("\n") else "") + text[ab[1]:])
     print(f"erledigt: {treffer[0]}")
+
+
+def cmd_nachziehen_aendern(a):
+    """V1.11: offene Nachzug-Zeile neu fassen (statt Textersetzung von Hand) – Treffer über Teiltext, genau eine Zeile."""
+    text = lies("10")
+    ab = abschnitt(text, "In Moxfield nachziehen")
+    block = text[ab[0]:ab[1]]
+    zeilen = block.splitlines()
+    treffer = [i for i, z in enumerate(zeilen) if z.startswith("|") and norm(a.text) in norm(z)
+               and not re.match(r"^\|[-| ]+\|$", z)]
+    if len(treffer) != 1:
+        sys.exit(f"{len(treffer)} Zeilen passen zu „{a.text}“ – genauer angeben")
+    alt = zeilen[treffer[0]]
+    zellen = [c.strip() for c in alt.strip("|").split(" | ")]
+    datum = time.strftime("%d.%m.%Y")
+    was = (a.was or (zellen[1] if len(zellen) > 1 else "")).replace("|", "/")
+    aufgabe = (a.aufgabe or (zellen[2] if len(zellen) > 2 else "")).replace("|", "/")
+    zeilen[treffer[0]] = f"| {datum} | {was} | {aufgabe} |"
+    schreibe("10", text[:ab[0]] + "\n".join(zeilen) + ("\n" if block.endswith("\n") else "") + text[ab[1]:])
+    print(f"geändert: {alt}\n      → {zeilen[treffer[0]]}")
 
 
 def cmd_register(a):
@@ -567,6 +587,10 @@ def main(argv=None):
     p.add_argument("--aufgabe", required=True)
     p = sp.add_parser("nachziehen-erledigt")
     p.add_argument("text")
+    p = sp.add_parser("nachziehen-aendern")
+    p.add_argument("text", help="Teiltext der offenen Zeile")
+    p.add_argument("--was")
+    p.add_argument("--aufgabe")
     p = sp.add_parser("register")
     p.add_argument("--deck")
     p = sp.add_parser("aufwand")
@@ -577,6 +601,7 @@ def main(argv=None):
     ORDNER, SAMMLUNG, ADMIN = a.ordner, a.sammlung, a.admin
     {"zeigen": cmd_zeigen, "neu": cmd_neu, "offen": cmd_offen, "idee-neu": cmd_idee_neu, "idee-status": cmd_idee_status,
      "idee-entfernen": cmd_idee_entfernen, "nachziehen": cmd_nachziehen, "nachziehen-erledigt": cmd_nachziehen_erledigt,
+     "nachziehen-aendern": cmd_nachziehen_aendern,
      "register": cmd_register, "aufwand": cmd_aufwand, "kauf-neu": cmd_kauf_neu, "kauf-status": cmd_kauf_status,
      "kauf-entfernen": cmd_kauf_entfernen, "vormerken": cmd_vormerken, "vormerkung-entfernen": cmd_vormerkung_entfernen,
      "primer": cmd_primer}[a.cmd](a)

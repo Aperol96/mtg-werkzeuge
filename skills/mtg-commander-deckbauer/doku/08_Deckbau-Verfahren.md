@@ -266,7 +266,7 @@ Ein Deck ist erst fertig, wenn es die Abnahme besteht – neu gebaut oder nach e
 | 1 | Deck legal | 100 Karten, Singleton, Farbidentität, Banlist |
 | 2 | Harte Grenzen | ≤ 3 Game Changer, keine Massen-Landzerstörung, keine Extra-Turn-Ketten; 2-Karten-Combos → „offen“ (Claude prüft, ob sie früh gewinnen; dann nicht bestanden) |
 | 3 | Rollen auf Richtwert | jede Kernrolle (Länder, Ramp, Kartenvorteil, gezielte und Massen-Interaktion, Schutz) ≥ Minimum des Ziel-Archetyps |
-| 4 | Interaktion nach Ziel | Kreatur ≥ 5, Artefakt ≥ 2, Verzauberung ≥ 2, Friedhof ≥ 1 (Einschätzung, vorläufig) |
+| 4 | Interaktion nach Ziel und Tempo | Kreatur ≥ 5, Artefakt ≥ 2, Verzauberung ≥ 2, Friedhof ≥ 1 und ≥ 4 Interaktion mit Instant-Tempo (seit V1.11 Abnahme-Punkt, vorher nur Warnung in `pruefen`; Einschätzung, vorläufig) |
 | 5 | Siegwege | ≥ 2 Siegwege mit konkreten Karten (Kampf/Go-wide, Drain/Aristokraten, Voltron, große Kreaturen, Direktschaden, alternativer Sieg, Mill, Combo) |
 | 6 | Kernpakete | jedes Kernpaket ≥ 80 % des Medians |
 | 7 | Konsistenz-Simulation | Schwellen aus `05`, Abschnitt 4e (vorläufig) |

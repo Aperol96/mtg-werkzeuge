@@ -23,6 +23,8 @@ Befehle (Details: python3 deckbau.py <befehl> --help)
   fazit --neu <entwurf>          Fazit-Entwurf für kartenbilder.py (Zahlen, Status, Abnahme vorbefüllt)
   gegentest <A> <B> | --prompt   Zwei Decks vergleichen (z. B. Projekt gegen Konkurrenz-Skill) bzw. Auftrag für
                                  den Konkurrenz-Agenten erzeugen (08a, Gegentest)
+  kategorien <deck>              Kategorien A–F je Karte mit Kaufpreis, Sparpotenzial (V1.11; Wunschliste = A)
+  partner <deck> --rein K        Tauschpartner aus niedrigerer Kategorie ohne Richtwert-Bruch, beste mit Abnahme (V1.11)
   erklaerung <entwurf>           Datenbasis je Karte für die Kartenerklärungen
   oracle <Karte …> | --alt --neu Oracle-Text – Pflicht vor jedem Vorschlag
   alternativen <Karte>           günstigere Karten mit gleicher Rolle (frei zuerst)
@@ -72,6 +74,12 @@ INTERAKTION_ZIEL = {"kreatur": 5, "artefakt": 2, "verzauberung": 2, "friedhof": 
 def db():
     if not os.path.exists("mtg.sqlite"):
         sys.exit("mtg.sqlite fehlt – zuerst 'python3 mtg_db.py build …' ausführen")
+    if not os.environ.get("MTG_KEIN_AUFFRISCHEN"):     # V1.11: nach Vormerkungen/Buchungen nicht mit altem Stand rechnen
+        try:
+            import start
+            start.db_auffrischen(".")
+        except Exception as e:                          # Auffrischen ist Komfort – nie die Arbeit blockieren
+            print(f"⚠ Datenbank-Auffrischung übersprungen ({e})", file=sys.stderr)
     return sqlite3.connect("mtg.sqlite")
 
 
@@ -971,8 +979,8 @@ def cmd_pruefen(con, a):
         rows.append((n, ist, f"{mn}–{ziel}" if mn else "–", status, quelle))
         if mn and ist < mn:
             warn.append(f"{n}: {ist} (Minimum {mn}, Ziel {ziel}, {quelle})")
-    rows.append(("davon Instant-Interaktion", instant_int, "≥ 4", "ok" if instant_int >= 4 else "WENIG", "Einschätzung"))
-    if instant_int < 4:
+    rows.append(("davon Instant-Interaktion", instant_int, f"≥ {INSTANT_MIN}", "ok" if instant_int >= INSTANT_MIN else "WENIG", "Abnahme-Punkt"))
+    if instant_int < INSTANT_MIN:
         warn.append(f"nur {instant_int} Interaktion mit Instant-Tempo")
     M.table(rows, ["Rolle", "Anzahl", "Richtwert", "Status", "Richtwert-Quelle"])
     iz, _ = interaktion_nach_ziel(con, main)
@@ -1767,6 +1775,9 @@ def rauschen(d, basis):
     return round(2 * math.sqrt(sigma(d) ** 2 + sigma(basis) ** 2), 4)
 
 
+INSTANT_MIN = 4          # V1.11: Interaktion mit Instant-Tempo – vorher nur Warnung in pruefen, jetzt Abnahme-Punkt
+
+
 def abnahme_punkte(d, basis=None):
     """-> Liste (Prüfpunkt, Ergebnis, Status ✓/✗/offen/–) – Definition of Done aus 08, Abschnitt 8a."""
     import simulation as S
@@ -1791,8 +1802,12 @@ def abnahme_punkte(d, basis=None):
                "✗" if unter else "✓"))
     iz = d["iz"]
     fehlt = [f"{zl.capitalize()} {iz[zl]}/{n}" for zl, n in INTERAKTION_ZIEL.items() if iz[zl] < n]
-    pk.append(("Interaktion nach Ziel (Kreatur ≥ 5, Artefakt ≥ 2, Verzauberung ≥ 2, Friedhof ≥ 1)",
-               "; ".join(fehlt) or " · ".join(f"{zl.capitalize()} {iz[zl]}" for zl in INTERAKTION_ZIEL),
+    inst = d.get("inst", 0)
+    if inst < INSTANT_MIN:
+        fehlt.append(f"Instant-Interaktion {inst}/{INSTANT_MIN}")
+    pk.append((f"Interaktion nach Ziel (Kreatur ≥ 5, Artefakt ≥ 2, Verzauberung ≥ 2, Friedhof ≥ 1) und Instant-Tempo (≥ {INSTANT_MIN})",
+               ("; ".join(fehlt) or " · ".join(f"{zl.capitalize()} {iz[zl]}" for zl in INTERAKTION_ZIEL))
+               + ("" if inst < INSTANT_MIN else f" · Instant {inst}"),
                "✗" if fehlt else "✓"))
     sw = d["siegwege"]
     pk.append(("Mindestens zwei Siegwege mit konkreten Karten",
@@ -1859,6 +1874,215 @@ def beinahe_hinweis(d):
     for x in zwei[:8]:
         warn = " ⚠" if "frei in der Sammlung" in x["status"] else ""
         print(f"  {' + '.join(x['karten'])} – fehlt {', '.join(x['fehlt'])} ({', '.join(x['status'])}){warn}")
+
+
+# ----------------------------------------------------------------- Kategorien A–F und Partnersuche (V1.11)
+KAT_TEXT = {"A": "unverzichtbar – Commander-Kern, höchste Synergie oder ausdrücklich gewollt",
+            "B": "tragend – Motor, Störer oder Staple, nur gegen Gleichwertiges tauschen",
+            "C": "solide Rollenkarte (Ramp, Kartenvorteil, Interaktion, Schutz, Land), ersetzbar",
+            "D": "Nebenrolle, schwacher Commander-Bezug",
+            "E": "schwach oder situativ – erster Tauschkandidat",
+            "F": "Filler wegen Bauvorgaben (Budget, freie Sammlungskarte)"}
+
+
+def wuensche_lesen(pfad):
+    """Festlegungen je Deck (ideen/<deck>-wuensche.txt): „Karte | Grund“ = Kategorie A (ausdrücklich gewollt) oder
+    „Karte | B | Grund“ = vom Admin festgelegte Kategorie A–F. -> {fold(name): (kategorie, grund)}"""
+    out = {}
+    if pfad and os.path.exists(pfad):
+        for z in open(pfad, encoding="utf-8"):
+            z = z.strip()
+            if not z or z.startswith(("#", "//")):
+                continue
+            teile = [t.strip() for t in z.split("|")]
+            name = re.sub(r"^\d+\s+", "", teile[0])
+            kat, grund = "A", "ausdrücklich gewollt"
+            if len(teile) >= 3 and teile[1] in KAT_TEXT:
+                kat, grund = teile[1], teile[2] or "festgelegt"
+            elif len(teile) == 2 and teile[1] in KAT_TEXT:
+                kat, grund = teile[1], "festgelegt"
+            elif len(teile) >= 2 and teile[1]:
+                grund = teile[1]
+            out[M.fold(name.split(" // ")[0])] = (kat, grund)
+    return out
+
+
+def wunsch_pfad(pfad, a_wunsch=None):
+    if a_wunsch:
+        return a_wunsch
+    basis = re.sub(r"-(av|bv|v)?\d+([.-]\d+)?$", "", os.path.splitext(os.path.basename(pfad))[0])
+    for kand in (os.path.join("ideen", f"{basis}-wuensche.txt"), os.path.join(os.path.dirname(pfad), f"{basis}-wuensche.txt")):
+        if os.path.exists(kand):
+            return kand
+    return None
+
+
+def land_getappt(c):
+    t = (c.get("text") or "").lower()
+    return (bool(re.search(r"enters (the battlefield )?tapped", t)) and "unless" not in t and "you may pay" not in t
+            and "if you don't" not in t and "you may reveal" not in t)
+
+
+def kategorie_karte(con, c, b, rollen, wunsch, ist_cmdr=False):
+    """Kategorie A–F mit Grund (Vorschlag; Wunschliste und Admin-Urteil gehen vor)."""
+    if ist_cmdr:
+        return "A", "Commander"
+    w = wunsch.get(M.fold(c["name"].split(" // ")[0]))
+    if w is not None:
+        return w
+    v = b.get("v") or {}
+    inc, syn = v.get("inclusion"), v.get("synergy")
+    edh = f"EDHREC {inc * 100:.0f} %" if inc is not None else ""
+    if "Land" in front_type(c):
+        if basic(c):
+            return "C", "Standardland"
+        farben = set((c.get("produced") or "").replace(",", "")) - {"C", " "}
+        if not farben:
+            t = (c.get("text") or "").lower()
+            if "search your library for" in t:
+                return "C", "Such-Land"
+            return "E", "farbloses Land"
+        if land_getappt(c) and len(farben) < 3:
+            return "F", "getapptes Land"
+        return ("B" if inc is not None and inc >= 0.4 else "C"), ("Land" + (f", {edh}" if edh else ""))
+    if c.get("gc"):
+        return "B", "Game Changer"
+    if inc is not None and inc >= 0.70 and (syn or 0) >= 0.30:
+        return "A", f"höchste Synergie ({edh}, Synergie {syn * 100:+.0f} %)"
+    if inc is not None and inc >= 0.40 and (syn or 0) < 0.10:
+        return "B", f"Staple ({edh})"
+    if (inc is not None and inc >= 0.40) or (b["bezug"] >= 1.0 and (syn or 0) >= 0.3):
+        return "B", edh or "starker Commander-Bezug"
+    kern = [ROLLE_NAME[r] for r in rollen if r in KERN and r != "land"]
+    if kern:
+        return "C", ", ".join(dict.fromkeys(kern))
+    if b["wert"] >= 0.4 or b["bezug"] >= 0.67:
+        return "C", "Plan-Karte" + (f" ({edh})" if edh else "")
+    if b["wert"] >= 0.15 or b["bezug"] > 0:
+        return "D", "Nebenrolle" + (f" ({edh})" if edh else "")
+    return "E", "kaum Bezug und Wert"
+
+
+def kategorien_daten(con, pfad, did, bracket=3, archetyp=None, wunsch_datei=None):
+    cmdr, main, _, _ = lies_deck(con, pfad)
+    cname = cname_von(cmdr)
+    data, _ = edhrec_commander(cname, bracket)
+    edh = edh_karten(data)
+    prof = profil_fuer(con, [c for _, c in cmdr], data)
+    ak = archetyp_kontext(con, cmdr, main, did, archetyp)
+    wunsch = wuensche_lesen(wunsch_pfad(pfad, wunsch_datei))
+    zeilen = []
+    for ist_c, liste in ((True, cmdr), (False, main)):
+        for q, c in liste:
+            b = bewerte(con, prof, edh, c)
+            rollen = rollen_im_plan(con, c, ak["ziel"])
+            kat, grund = kategorie_karte(con, c, b, rollen, wunsch, ist_c)
+            besitz_ = besitz(con, c["oid"], did)
+            frei = min(q, besitz_[2]) if not basic(c) else q
+            kauf = (q - frei) * (c["eur"] or 0)
+            zeilen.append({"kat": kat, "c": c, "q": q, "grund": grund, "rollen": rollen, "b": b, "frei": frei,
+                           "kauf": kauf, "herkunft": "Sammlung" if frei >= q else
+                           (f"Kauf {q - frei}×" + (f" (+{frei} Sammlung)" if frei else ""))})
+    zeilen.sort(key=lambda z: (z["kat"], -z["kauf"], M.fold(z["c"]["name"])))
+    return {"zeilen": zeilen, "ak": ak, "cmdr": cmdr, "main": main, "cname": cname, "wunsch": wunsch, "prof": prof,
+            "edh": edh}
+
+
+def cmd_kategorien(con, a):
+    pfad, did = deck_aus_ref(con, a.deck)
+    d = kategorien_daten(con, pfad, did, a.bracket, a.archetyp, a.wunsch)
+    z = d["zeilen"]
+    print(f"Kategorien A–F · {os.path.basename(pfad)} · {d['cname']} · Festlegungen des Admins: "
+          f"{len(d['wunsch'])} Karten" + ("" if d["wunsch"] else " (keine – ideen/<deck>-wuensche.txt anlegen)"))
+    for k, t in KAT_TEXT.items():
+        sel = [x for x in z if x["kat"] == k]
+        print(f"  {k}  {len(sel):3} Zeilen · Kauf {sum(x['kauf'] for x in sel):7.2f} € · {t}".replace(".", ","))
+    print(f"  Summe Kauf {sum(x['kauf'] for x in z):.2f} € (günstigste Drucke)".replace(".", ","))
+    M.table([(x["kat"], (f"{x['q']}× " if x["q"] > 1 else "") + x["c"]["name"], f"{x['kauf']:.2f}".replace(".", ","),
+              x["herkunft"], x["grund"]) for x in z], ["Kat.", "Karte", "Kauf €", "Herkunft", "Grund"])
+    teuer = [x for x in z if x["kat"] in "DEF" and x["kauf"] >= a.schwelle]
+    gross = sorted(z, key=lambda x: -x["kauf"])[:5]
+    print("\nNiedrige Kategorie, aber teuer (Sparpotenzial): " + (", ".join(
+        f"{x['c']['name']} ({x['kat']}, {x['kauf']:.2f} €)".replace(".", ",") for x in teuer) or "keine"))
+    print("Größte Posten: " + ", ".join(f"{x['c']['name']} ({x['kat']}, {x['kauf']:.2f} €)".replace(".", ",") for x in gross))
+    if a.out:
+        with open(a.out, "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["Kategorie", "Karte", "Rolle", "Kaufpreis €", "Herkunft", "Grund"])
+            for x in z:
+                w.writerow([x["kat"], (f"{x['q']}× " if x["q"] > 1 else "") + x["c"]["name"],
+                            rollen_txt([r for r in x["rollen"] if r in KERN]) or "Plan/Synergie",
+                            f"{x['kauf']:.2f}".replace(".", ","), x["herkunft"], x["grund"]])
+        print(f"→ {a.out}")
+
+
+def deck_mit_tausch(pfad, raus, rein, ziel):
+    """Deckdatei kopieren, eine Kopie von raus durch rein ersetzen (Namen wie in der Datei oder Oracle-Name)."""
+    zeilen, fertig = open(pfad, encoding="utf-8").read().splitlines(), False
+    for i, z in enumerate(zeilen):
+        m = re.match(r"^(\d+)x?\s+(.+?)(\s+\([A-Za-z0-9]+\).*)?$", z.strip())
+        if not fertig and m and M.fold(m.group(2).split(" // ")[0]) == M.fold(raus.split(" // ")[0]):
+            q = int(m.group(1))
+            zeilen[i] = f"1 {rein}" if q == 1 else f"{q - 1} {m.group(2)}\n1 {rein}"
+            fertig = True
+    if not fertig:
+        sys.exit(f"{raus} nicht in {pfad}")
+    open(ziel, "w", encoding="utf-8").write("\n".join(zeilen) + "\n")
+
+
+def cmd_partner(con, a):
+    """Tauschpartner für eine Karte: wer aus einer niedrigeren Kategorie kann raus, ohne Richtwerte zu brechen?"""
+    import simulation as S
+    import tempfile
+    pfad, did = deck_aus_ref(con, a.deck)
+    kd = kategorien_daten(con, pfad, did, a.bracket, a.archetyp, a.wunsch)
+    rein = finde(con, a.rein)
+    ak, main = kd["ak"], kd["main"]
+    b_rein = bewerte(con, kd["prof"], kd["edh"], rein)
+    kat_rein, grund_rein = kategorie_karte(con, rein, b_rein, rollen_im_plan(con, rein, ak["ziel"]), kd["wunsch"], False)
+    soll = ak["soll"]
+    kz = {x["c"]["oid"]: x for x in kd["zeilen"]}
+    z0, i0 = zaehle_rollen(con, main, ak["ziel"])
+    kand = []
+    for q, c in main:
+        x = kz[c["oid"]]
+        if c["oid"] == rein["oid"] or basic(c) or x["kat"] <= kat_rein or x["kat"] == "A":
+            continue
+        if "Land" in front_type(c) and not a.laender:
+            continue
+        neu = [(q2 - (1 if c2 is c else 0), c2) for q2, c2 in main if not (c2 is c and q2 == 1)] + [(1, rein)]
+        z, inst = zaehle_rollen(con, neu, ak["ziel"])
+        iz, _ = interaktion_nach_ziel(con, neu)
+        bruch = [f"{ROLLE_NAME[k]} {z[k]}/{soll[k][0]}" for k in KERN if z[k] < soll[k][0]]
+        bruch += [f"Instant {inst}/{INSTANT_MIN}"] if inst < INSTANT_MIN else []
+        bruch += [f"{zl.capitalize()} {iz[zl]}/{n}" for zl, n in INTERAKTION_ZIEL.items() if iz[zl] < n]
+        delta = " · ".join(f"{ROLLE_NAME[k]} {z0[k]}→{z[k]}" for k in KERN if z[k] != z0[k])
+        kand.append({"c": c, "x": x, "bruch": bruch, "delta": delta or "keine Kernrolle ändert sich"})
+    kand.sort(key=lambda k: (bool(k["bruch"]), -ord(k["x"]["kat"]), k["x"]["b"]["wert"]))
+    print(f"Partnersuche · rein: {rein['name']} (Kategorie {kat_rein}: {grund_rein}, ab {de(rein['eur'] or 0)} €) · "
+          f"{os.path.basename(pfad)}")
+    M.table([(k["x"]["kat"], k["c"]["name"], k["delta"], "; ".join(k["bruch"]) or "ok") for k in kand[:a.liste]],
+            ["Kat.", "raus", "Wirkung", "Richtwerte"])
+    ok = [k for k in kand if not k["bruch"]]
+    if not ok:
+        print("\nKein Partner ohne Richtwert-Bruch – Karte bleibt im Maybeboard (oder Paket mit zweitem Tausch).")
+        return
+    basis = abnahme_daten(con, pfad, a.bracket, a.archetyp, a.n, did)
+    print(f"\nAbnahme der besten {min(a.top, len(ok))} (Stärke-Index Basis {de(basis['index'], 3)}, {a.n} Spiele):")
+    rows = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for k in ok[:a.top]:
+            ziel = os.path.join(tmp, "tausch.txt")
+            deck_mit_tausch(pfad, k["c"]["name"], rein["name"], ziel)
+            d = abnahme_daten(con, ziel, a.bracket, a.archetyp or basis["ak"]["ziel"], a.n, did)
+            sim_fail = [t for t, w, s_, ok_ in S.bewerte(d["sim"]) if not ok_]
+            neu_combo = sorted(set(d["bz"]["zwei"]) - set(basis["bz"]["zwei"]))
+            rows.append((k["x"]["kat"], k["c"]["name"], f"{de(basis['index'], 3)} → {de(d['index'], 3)}",
+                         "ok" if not sim_fail else "✗ " + ", ".join(sim_fail),
+                         "; ".join(neu_combo) or "keine", f"{(rein['eur'] or 0) - (k['c']['eur'] or 0):+.2f} €".replace(".", ",")))
+    M.table(rows, ["Kat.", "raus", "Stärke-Index", "Simulation", "neue 2-Karten-Combo", "Δ Preis"])
+    print("Bester Partner = oberste Zeile ohne ✗; der Stärke-Index misst Verdoppler/Ausrüstungen nur über die "
+          "Kernpakete – Synergie im Kartentext bleibt Claudes Urteil (08).")
 
 
 # ----------------------------------------------------------------- Bracket-Wächter (V1.9, 08 Abschnitt 2c)
@@ -3297,16 +3521,39 @@ def runde_ergebnis(con, a, st, f, cards, alt_z, pfad):
         print("Keine Rolle unter dem Minimum durch die Antworten – Ergebnis wie ein Vorschlag weiter freigeben (08a).")
 
 
-def runde_bild(st, p, cards, pfad):
-    """Kartenbilder der Frage als PNG (RAUS links, REIN rechts) – zum Ansehen im Chat (SendUserFile)."""
+def runde_titel(deck):
+    """Lesbarer Deckname für Bild und Kopf: bei einer Listendatei die Kopfzeile (// Name – …), sonst der Dateiname."""
+    if deck and os.path.isfile(deck):
+        try:
+            erste = open(deck, encoding="utf-8").readline().strip()
+        except OSError:
+            erste = ""
+        if erste.startswith("//"):
+            t = erste.lstrip("/ ").split(" · ")[0].split(" (")[0].strip()
+            if t:
+                return t[:60]
+        return os.path.splitext(os.path.basename(deck))[0].replace("-", " ")
+    return deck
+
+
+def runde_bild(st, p, cards, pfad, status=None):
+    """Kartenbilder der Frage als PNG (RAUS links, REIN rechts) – zum Ansehen im Chat (SendUserFile).
+    status: Funktion Karte -> Status-Text (Sammlung/Kauf) – erscheint als Hinweis-Band auf jeder Karte."""
     try:
         import kartenbilder as KB
     except ImportError as e:
         return f"Bild: nicht möglich ({e})"
     slug = os.path.splitext(os.path.basename(pfad))[0]
     ziel = os.path.join("out", "tauschrunde", f"{slug}-{p['nr']:02d}.png")
+    hinweise = {}
+    if status:
+        for o in p["raus"] + p["rein"]:
+            try:
+                hinweise[cards[o]["name"]] = status(cards[o])
+            except Exception:
+                pass
     r = KB.tausch_bild([cards[o]["name"] for o in p["raus"]], [cards[o]["name"] for o in p["rein"]], ziel,
-                       f"Tausch {p['nr']}/{len(st['fragen'])} · {st['deck']}")
+                       f"Tausch {p['nr']}/{len(st['fragen'])} · {runde_titel(st['deck'])}", hinweise=hinweise)
     return f"Bild: {r}" if r else "Bild: Scryfall nicht erreichbar – nur Text"
 
 
@@ -3401,7 +3648,7 @@ def cmd_tauschrunde(con, a):
     def zeige(p):
         print(runde_karte(con, f, cards, st, p, a.mit_empfehlung))
         if not a.ohne_bild:
-            print(runde_bild(st, p, cards, pfad))
+            print(runde_bild(st, p, cards, pfad, f["status"]))
 
     if a.karte:
         zeige(st["fragen"][runde_nr_text(f"{a.karte}=", st)[0] - 1])
@@ -3462,6 +3709,25 @@ def parser():
     p.add_argument("--archetyp")
     p.add_argument("--bracket", type=int, default=3)
     p.add_argument("--n", type=int, default=5000, help="Spiele in der Simulation")
+    p.add_argument("--idee", **idee)
+    p = sp.add_parser("kategorien", help="Kategorien A–F je Karte mit Kaufpreis (V1.11)")
+    p.add_argument("deck")
+    p.add_argument("--wunsch", help="Wunschliste (Standard ideen/<deck>-wuensche.txt): diese Karten sind A")
+    p.add_argument("--archetyp")
+    p.add_argument("--bracket", type=int, default=3)
+    p.add_argument("--schwelle", type=float, default=1.0, help="ab diesem Kaufpreis gilt D–F als Sparpotenzial")
+    p.add_argument("--out", help="CSV (Kategorie, Karte, Rolle, Kaufpreis, Herkunft, Grund)")
+    p.add_argument("--idee", **idee)
+    p = sp.add_parser("partner", help="Tauschpartner aus niedrigerer Kategorie ohne Richtwert-Bruch (V1.11)")
+    p.add_argument("deck")
+    p.add_argument("--rein", required=True, help="Karte, die ins Deck soll")
+    p.add_argument("--wunsch")
+    p.add_argument("--archetyp")
+    p.add_argument("--bracket", type=int, default=3)
+    p.add_argument("--laender", action="store_true", help="auch Länder als Partner prüfen")
+    p.add_argument("--top", type=int, default=3, help="so viele Partner mit voller Abnahme prüfen")
+    p.add_argument("--liste", type=int, default=12)
+    p.add_argument("--n", type=int, default=3000, help="Spiele in der Simulation je Partner")
     p.add_argument("--idee", **idee)
     p = sp.add_parser("erklaerung", help="Datenbasis für Kartenerklärungen")
     p.add_argument("deck")
@@ -3573,7 +3839,8 @@ def parser():
 
 
 BEFEHLE = {"commander": cmd_commander, "commander-suche": cmd_commander_suche, "synergie": cmd_synergie,
-           "kandidaten": cmd_kandidaten, "pruefen": cmd_pruefen, "abnahme": cmd_abnahme, "erklaerung": cmd_erklaerung,
+           "kandidaten": cmd_kandidaten, "pruefen": cmd_pruefen, "abnahme": cmd_abnahme, "kategorien": cmd_kategorien,
+           "partner": cmd_partner, "erklaerung": cmd_erklaerung,
            "alternativen": cmd_alternativen, "upgrade": cmd_upgrade, "oracle": cmd_oracle, "passung": cmd_passung,
            "fazit": cmd_fazit, "verkauf": cmd_verkauf, "bracket": cmd_bracket, "gegentest": cmd_gegentest, "gegenlauf": cmd_gegenlauf,
            "tauschrunde": cmd_tauschrunde}
