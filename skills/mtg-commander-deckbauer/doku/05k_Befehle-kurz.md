@@ -52,4 +52,5 @@ Auszug aus `05_Datenbank-und-Tools` (Referenz – nur gezielt durchsuchen). Arbe
 | `kartenbilder.py lieferung fazit.md --neu <entwurf_drucke> --alt decks/<d>.txt --out out/<d>` | Fazit-, Tausch-, Deck-PDF und TXT in einem Lauf |
 | `kartenbilder.py einkauf --kaufliste data/kaufliste.csv --ideen projekt/10_Geplante-Kaeufe-und-Ideen.md --out out/einkauf` · `kartenbilder.py verkauf <liste> --out …` | Einkaufs- und Verkaufs-PDF |
 | `archetypen.py deck <deckdatei> [--archetyp A]` · `archetypen.py profil --out profil/12_Sammlungsprofil.md --raster-out profil/12a_Deck-Raster.md` | Pakete eines Decks · Sammlungsprofil |
+| `archetypen.py pool [--archetyp A] [--paket P] [--wort W …] [--farben RWB] [--typ T] [--nur-frei] [--nur-eigene] [--breit]` · `archetypen.py metadaten` | **Kartenpool über alle Farben** aus der Lookup-Tabelle `data/karten_metadaten.csv` (Schlüsselwörter und Archetypen je Bestandskarte) · Tabelle neu erzeugen (nach Zugängen, V1.12) |
 | `simulation.py <deck\|entwurf> [--n 5000]` | Konsistenz-Simulation der ersten Züge |
