@@ -992,25 +992,63 @@ def cmd_daten(a):
     print(f"-> {a.out}")
 
 
-# ----------------------------------------------------------------- Metadaten je Karte (V1.12): Schlüsselwörter, Archetypen
+# ----------------------------------------------------------------- Metadaten je Karte (V1.12/V1.13): Schlüsselwörter,
+# Schlüsselwort-Aktionen, Trigger, Archetypen
 META_CSV = os.path.join("data", "karten_metadaten.csv")
-META_SPALTEN = ["Name", "Farbidentität", "Typ", "Schlüsselwörter", "Erwähnt", "Archetypen", "Pakete", "Oracle-ID"]
+META_SPALTEN = ["Name", "Farbidentität", "Typ", "Schlüsselwörter", "Erwähnt", "Aktionen", "Trigger", "Archetypen",
+                "Pakete", "Oracle-ID"]
+WORT_SPALTEN = ["Schlüsselwörter", "Erwähnt", "Aktionen", "Trigger"]
 # Pakete, die nur den Kartentyp zählen – sie machen eine Karte allein noch nicht zum Teil des Archetyps
 PAKETE_BREIT = {("artefakte", "artefakte"), ("spellslinger", "zauber"), ("enchantress", "verzauberungen"),
                 ("reanimator", "ziele"), ("voltron", "schutz")}
-# Schlüsselwort-Aktionen, die fast jede Karte nennt – kein Pool-Merkmal
-WORT_STOPP = {"Activate", "Attach", "Cast", "Counter", "Create", "Destroy", "Discard", "Double", "Exchange", "Exile", "Play",
-              "Reveal", "Sacrifice", "Shuffle", "Tap", "Untap", "Triple", "Convert"}
-# MTG-typische Begriffe ohne eigenen Scryfall-Katalogeintrag (Tokens und Spielmechaniken)
-WORT_EXTRA = {"Clue": r"\bclues?\b", "Blood": r"\bblood tokens?\b", "Map": r"\bmap tokens?\b",
-              "Powerstone": r"\bpowerstones?\b", "Monarch": r"\bthe monarch\b", "Initiative": r"\bthe initiative\b",
-              "Energy": r"\{E\}|\benergy counters?\b", "Poison": r"\bpoison counters?\b"}
+# Schlüsselwort-Aktionen ohne Aussage (stehen in fast jedem Regeltext) bzw. mit eigenem, genauerem Muster unten
+AKTION_STOPP = {"Activate", "Play", "Cast", "Reveal", "Shuffle", "Attach", "Exchange"}
+AKTION_MUSTER = {
+    "Counter": r"\bcounter(?:s|ed)? (?:target|it|that|up to|all|each|another)\b",
+    "Tap": r"\btaps? (?:target|up to|all|each|another|it|that|those|any number|an untapped)\b",
+    "Untap": r"\buntaps? (?:target|up to|all|each|another|it|that|those|any number|CARDNAME|this)\b",
+    "Create": r"\bcreates? [^.]*\btokens?\b",
+    # abgeleitete Effekte (keine offiziellen Aktionen, aber MTG-typische Suchbegriffe)
+    "Draw": r"\bdraws? (?:a|an|one|two|three|four|five|x|that many|cards?|\w+ cards?)\b",
+    "Blink": r"\bexile[^.]*\.?[^.]*\breturn (?:it|them|that card|those cards|the exiled card)[^.]*to the battlefield",
+    "Bounce": r"\breturn (?:target|up to \w+ target|each|all|another)[^.]*to (?:its|their) owners?'? hands?",
+    "Tutor": r"\bsearch (?:your|their|its owner's) library for\b",
+    "Reanimate": r"\b(?:return|put)s? [^.]*\bfrom (?:a|your|any|their|an opponent's) graveyards? (?:on)?to the battlefield",
+    "Regrowth": r"\breturn [^.]*\bfrom your graveyard to your hand",
+    "+1/+1 counter": r"\+1/\+1 counters? on\b",
+    "Gain life": r"\bgains? (?:\d+|x|that much|life|\w+) life\b|\bgain life\b",
+    "Drain": r"\b(?:each opponent|target opponent|target player|that player) loses \w+ life\b",
+}
+# MTG-typische Begriffe ohne eigenen Scryfall-Katalogeintrag: Tokens (-> Aktionen), Mechaniken (-> Erwähnt)
+TOKEN_EXTRA = {"Clue": r"\bclues?\b", "Blood": r"\bblood tokens?\b", "Map": r"\bmap tokens?\b",
+               "Powerstone": r"\bpowerstones?\b"}
+MECHANIK_EXTRA = {"Monarch": r"\bthe monarch\b", "Initiative": r"\bthe initiative\b",
+                  "Energy": r"\{E\}|\benergy counters?\b", "Poison": r"\bpoison counters?\b"}
+# Trigger: Bedingung eines When/Whenever/At-Satzes; „selbst“ = die Karte selbst bzw. die verzauberte/ausgerüstete Kreatur
+TRIGGER = [("ETB", r"\benters\b", True), ("Dies", r"\bdies\b|\bdie\b|into a graveyard from the battlefield", True),
+           ("Leaves", r"\bleaves the battlefield\b", True), ("Attacks", r"\battacks?\b", True),
+           ("Blocks", r"\bblocks?\b|\bbecomes blocked\b", True), ("Combat damage", r"\bdeals? combat damage\b", True),
+           ("Damage", r"\b(?:deals?|is dealt) (?:noncombat )?damage\b", True),
+           ("Becomes target", r"\bbecomes the target\b", True), ("Tapped", r"\bbecomes tapped\b|\btaps? (?:a|an|one)\b", True),
+           ("Counter placed", r"\bcounters? (?:is|are) put on\b|\bput one or more\b", True),
+           ("Cast", r"\bcasts?\b", False), ("Draw", r"\bdraws?\b", False), ("Discard", r"\bdiscards?\b", False),
+           ("Sacrifice", r"\bsacrifices?\b|\bis sacrificed\b", False), ("Lifegain", r"\bgains? life\b", False),
+           ("Life loss", r"\bloses? life\b", False), ("Token created", r"\bcreates? [^,]*\btokens?\b", False),
+           ("Mill", r"\bmills?\b|\binto (?:a|your) graveyard from (?:your|a) library\b", False),
+           ("Upkeep", r"\bbeginning of (?:your|each|the|each player's|that player's) upkeep\b", False),
+           ("End step", r"\bbeginning of (?:your|each|the|the next|each player's) end step\b|\bnext end step\b", False),
+           ("Combat", r"\bbeginning of (?:combat|each combat)\b", False),
+           ("Draw step", r"\bbeginning of (?:your|each) draw step\b", False),
+           ("Main phase", r"\bbeginning of (?:your|each) (?:precombat |postcombat |first |second )?main phase\b", False)]
+RX_TRIGGER = re.compile(r"(?:^|[.\n•—]\s*)(?:When|Whenever|At)\b([^,]*)", re.M)
+RX_SELBST = re.compile(r"\b(?:this|CARDNAME|enchanted|equipped|fortified|it)\b")
+RX_ANDERE = re.compile(r"\b(?:or another|or other|or an?|and/or)\b")
 KATALOG_CACHE = os.path.join("cache", "scryfall_katalog.json")
 
 
 def schluesselwort_katalog(karten):
-    """-> {Wort: Regex} aus den Scryfall-Katalogen (Fähigkeiten, Aktionen, Fähigkeitswörter; 30 Tage zwischengespeichert).
-    Ohne Netz: alle Scryfall-Schlüsselwörter der Kartendaten (ohne Beugung)."""
+    """-> {"faehigkeit": {Wort: Regex}, "aktion": {…}, "faehigkeitswort": {…}} aus den Scryfall-Katalogen
+    (30 Tage zwischengespeichert). Ohne Netz: Scryfall-Schlüsselwörter der Kartendaten als Fähigkeiten."""
     kat = None
     if os.path.exists(KATALOG_CACHE) and time.time() - os.path.getmtime(KATALOG_CACHE) < 30 * 86400:
         kat = json.load(open(KATALOG_CACHE, encoding="utf-8"))
@@ -1022,45 +1060,82 @@ def schluesselwort_katalog(karten):
             json.dump(kat, open(KATALOG_CACHE, "w", encoding="utf-8"), ensure_ascii=False)
         except Exception as e:
             print(f"!! Scryfall-Katalog nicht erreichbar ({e}) – Schlüsselwörter nur aus den Kartendaten", file=sys.stderr)
-    out = {}
+    out = {"faehigkeit": {}, "aktion": {}, "faehigkeitswort": {}}
     if kat:
         for w in kat["keyword-abilities"]:
-            out[w] = rf"\b{re.escape(w)}\b"
+            out["faehigkeit"][w] = rf"\b{re.escape(w)}\b"
         for w in kat["keyword-actions"]:
-            if w not in WORT_STOPP:
-                out[w] = rf"\b{re.escape(w)}(?:s|es|ed|d|ing)?\b" + (r"|\bfought\b" if w == "Fight" else "")
+            if w not in AKTION_STOPP:
+                out["aktion"][w] = rf"\b{re.escape(w)}(?:s|es|ed|d|ing)?\b" + (r"|\bfought\b" if w == "Fight" else "")
         for w in kat["ability-words"]:
-            out[w] = rf"(?:^|\n|• ){re.escape(w)} —"
+            out["faehigkeitswort"][w] = rf"(?:^|\n|• ){re.escape(w)} —"
     else:
         for k in karten.values():
             for w in k["kw"]:
-                out.setdefault(w.capitalize(), rf"\b{re.escape(w)}\b")
-    out.update(WORT_EXTRA)
-    return {w: re.compile(rx, re.I) for w, rx in out.items()}
+                out["faehigkeit"].setdefault(w.capitalize(), rf"\b{re.escape(w)}\b")
+    out["aktion"].update(AKTION_MUSTER)
+    out["aktion"].update(TOKEN_EXTRA)
+    out["faehigkeit"].update(MECHANIK_EXTRA)
+    return {art: {w: re.compile(rx, re.I) for w, rx in d.items()} for art, d in out.items()}
+
+
+def oracle_ohne_rauschen(k):
+    """Oracle-Text ohne Erinnerungstext und mit CARDNAME statt des eigenen Namens."""
+    text = re.sub(r"\([^)]*\)", "", k["text"] or "")
+    for teil in sorted({k["name"], *k["name"].split(" // "), k["name"].split(",")[0]}, key=len, reverse=True):
+        if len(teil) > 3:
+            text = re.sub(re.escape(teil), "CARDNAME", text, flags=re.I)
+    return text
+
+
+def trigger_von(text):
+    """-> {"Dies (andere)", "ETB (selbst)", "Upkeep", …} aus den When/Whenever/At-Bedingungen."""
+    out = set()
+    for m in RX_TRIGGER.finditer(text):
+        bed = m.group(1)
+        for name, rx, mit_subjekt in TRIGGER:
+            if re.search(rx, bed, re.I):
+                if not mit_subjekt:
+                    out.add(name)
+                    continue
+                selbst = bool(RX_SELBST.search(bed))
+                if selbst:
+                    out.add(name + " (selbst)")
+                if not selbst or RX_ANDERE.search(bed):          # „CARDNAME or another creature“ -> beides
+                    out.add(name + " (andere)")
+    if "Draw step" in out:
+        out.discard("Draw")
+    return out
 
 
 def karten_metadaten(k, katalog):
-    """-> (eigene Schlüsselwörter laut Scryfall, weitere im Oracle-Text erwähnte, Archetypen, Pakete) einer Karte."""
-    text = re.sub(r"\([^)]*\)", "", k["text"] or "")                      # Erinnerungstext weg
-    for teil in {k["name"], *k["name"].split(" // "), k["name"].split(",")[0]}:
-        if len(teil) > 3:
-            text = re.sub(re.escape(teil), "CARDNAME", text, flags=re.I)    # eigener Name ist kein Schlüsselwort
-    eigen = {w for w in katalog if w.lower() in k["kw"]} | {w.title() for w in k["kw"] if w.title() not in WORT_STOPP
-                                                              and not any(x.lower() == w for x in katalog)}
-    erwaehnt = {w for w, rx in katalog.items() if w not in eigen and rx.search(text)}
+    """-> {Spalte: Menge} einer Karte: Schlüsselwörter (eigene Fähigkeiten laut Scryfall und Fähigkeitswörter),
+    Erwähnt (weitere Fähigkeiten im Text), Aktionen (Schlüsselwort-Aktionen und typische Effekte), Trigger,
+    Archetypen, Pakete."""
+    text = oracle_ohne_rauschen(k)
+    aktion, faeh, fw = katalog.get("aktion", {}), katalog.get("faehigkeit", {}), katalog.get("faehigkeitswort", {})
+    klein = {w.lower(): w for d in (aktion, faeh, fw) for w in d}
+    eigen, akt = set(), set()
+    for kw in k["kw"]:                                     # Scryfall-Schlüsselwörter der Karte
+        w = klein.get(kw, kw.title())
+        if w in AKTION_STOPP:
+            continue
+        (akt if w in aktion else eigen).add(w)
+    eigen |= {w for w, rx in fw.items() if rx.search(text)}
+    erwaehnt = {w for w, rx in faeh.items() if w not in eigen and rx.search(text)}
+    akt |= {w for w, rx in aktion.items() if rx.search(text)}
     pakete = pakete_von(k)
-    archetypen = {a for a, p in pakete if (a, p) not in PAKETE_BREIT}
-    return eigen, erwaehnt, archetypen, pakete
+    return {"Schlüsselwörter": eigen, "Erwähnt": erwaehnt, "Aktionen": akt, "Trigger": trigger_von(text),
+            "Archetypen": {a for a, p in pakete if (a, p) not in PAKETE_BREIT}, "Pakete": pakete}
 
 
 def meta_zeile(k, katalog):
-    eigen, erw, arch, pak = karten_metadaten(k, katalog)
-    reihe = list(ARCHETYPEN)
-    return {"Name": k["name"], "Farbidentität": k["ci"] or "C", "Typ": front_typ(k),
-            "Schlüsselwörter": "; ".join(sorted(eigen)), "Erwähnt": "; ".join(sorted(erw)),
-            "Archetypen": "; ".join(ARCHETYPEN[a]["name"] for a in sorted(arch, key=reihe.index)),
-            "Pakete": "; ".join(f"{a}.{p}" for a, p in sorted(pak, key=lambda x: (reihe.index(x[0]), x[1]))),
-            "Oracle-ID": k["oid"]}
+    m, reihe = karten_metadaten(k, katalog), list(ARCHETYPEN)
+    z = {"Name": k["name"], "Farbidentität": k["ci"] or "C", "Typ": front_typ(k), "Oracle-ID": k["oid"],
+         "Archetypen": "; ".join(ARCHETYPEN[a]["name"] for a in sorted(m["Archetypen"], key=reihe.index)),
+         "Pakete": "; ".join(f"{a}.{p}" for a, p in sorted(m["Pakete"], key=lambda x: (reihe.index(x[0]), x[1])))}
+    z.update({s: "; ".join(sorted(m[s])) for s in WORT_SPALTEN})
+    return z
 
 
 def besitz_aus_db():
@@ -1078,7 +1153,11 @@ def lies_meta(pfad):
         kopf = fh.readline()
         if not kopf.startswith("#"):
             fh.seek(0)
-        return {r["Oracle-ID"]: r for r in csv.DictReader(fh)}
+        zeilen = {r["Oracle-ID"]: r for r in csv.DictReader(fh)}
+    if zeilen and any(s not in next(iter(zeilen.values())) for s in META_SPALTEN):
+        print(f"Hinweis: {pfad} hat ein älteres Format – wird neu berechnet (`archetypen.py metadaten`)")
+        return {}
+    return zeilen
 
 
 def cmd_metadaten(a):
@@ -1090,22 +1169,23 @@ def cmd_metadaten(a):
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out, "w", encoding="utf-8", newline="") as fh:
         fh.write(f"# Metadaten je Karte im Bestand – Stand {time.strftime('%Y-%m-%d')} · {len(zeilen)} Karten · "
-                 f"Schlüsselwörter: Scryfall (eigene) + Oracle-Text (Erwähnt) · Archetypen: archetypen.py (Pakete)\n")
+                 "Schlüsselwörter/Aktionen: Scryfall-Kataloge + Oracle-Text · Trigger: When/Whenever/At-Bedingungen · "
+                 "Archetypen: archetypen.py (Pakete)\n")
         w = csv.DictWriter(fh, fieldnames=META_SPALTEN)
         w.writeheader()
         w.writerows(zeilen)
-    mit_a = sum(1 for r in zeilen if r["Archetypen"])
-    mit_w = sum(1 for r in zeilen if r["Schlüsselwörter"] or r["Erwähnt"])
-    print(f"{a.out}: {len(zeilen)} Karten · mit Archetyp {mit_a} · mit Schlüsselwort {mit_w}"
-          + (f" · ohne Kartendaten {len(fehlt)}" if fehlt else ""))
-    z = Counter(x for r in zeilen for x in r["Archetypen"].split("; ") if x)
-    print("Archetypen:", ", ".join(f"{n} {c}" for n, c in z.most_common()))
-    z = Counter(x for r in zeilen for s in ("Schlüsselwörter", "Erwähnt") for x in r[s].split("; ") if x)
-    print("häufigste Schlüsselwörter:", ", ".join(f"{n} {c}" for n, c in z.most_common(25)))
+    print(f"{a.out}: {len(zeilen)} Karten" + (f" · ohne Kartendaten {len(fehlt)}" if fehlt else ""))
+    for s in ["Archetypen"] + WORT_SPALTEN:
+        z = Counter(x for r in zeilen for x in r[s].split("; ") if x)
+        print(f"{s} ({sum(1 for r in zeilen if r[s])} Karten):", ", ".join(f"{n} {c}" for n, c in z.most_common(20)))
+
+
+def grundbegriff(w):
+    return re.sub(r" \((?:selbst|andere)\)$", "", w).lower()
 
 
 def cmd_pool(a):
-    """Kartenpool über alle Farben: Bestandskarten nach Archetyp, Paket und/oder Schlüsselwort (Lookup-Tabelle)."""
+    """Kartenpool über alle Farben: Bestandskarten nach Archetyp, Paket und/oder Begriff (Lookup-Tabelle)."""
     meta, besitz = lies_meta(a.meta), besitz_aus_db()
     neu = [oid for oid in besitz if oid not in meta]
     if neu:                                    # Zugänge seit dem letzten Lauf: auf die Schnelle berechnen
@@ -1121,6 +1201,7 @@ def cmd_pool(a):
         if len(treffer) != 1:
             sys.exit("Archetyp unbekannt: " + ", ".join(ARCHETYPEN))
         arch = treffer[0]
+    spalten = {"eigene": ["Schlüsselwörter"], "aktion": ["Aktionen"], "trigger": ["Trigger"]}.get(a.nur, WORT_SPALTEN)
     worte = [w.lower() for w in a.wort or []]
     out = []
     for oid, r in meta.items():
@@ -1141,21 +1222,21 @@ def cmd_pool(a):
             elif ARCHETYPEN[arch]["name"] not in r["Archetypen"].split("; ") and not (a.breit and any(
                     p.startswith(arch + ".") for p in pak)):
                 continue
-        alle_w = {x.lower(): x for s in (["Schlüsselwörter"] if a.nur_eigene else ["Schlüsselwörter", "Erwähnt"])
-                  for x in r[s].split("; ") if x}
-        if worte and not all(w in alle_w for w in worte):
+        begriffe = [x for s in spalten for x in r[s].split("; ") if x]
+        treffer = [x for x in begriffe if x.lower() in worte or grundbegriff(x) in worte]
+        if worte and not all(any(w in (x.lower(), grundbegriff(x)) for x in begriffe) for w in worte):
             continue
-        out.append((r, b, f, decks))
+        out.append((r, b, f, decks, treffer))
     out.sort(key=lambda x: (x[0]["Farbidentität"], x[0]["Name"]))
     titel = " + ".join(filter(None, [ARCHETYPEN[arch]["name"] + (f" / {a.paket}" if a.paket else "") if arch else "",
                                      " + ".join(a.wort or [])]))
     print(f"Pool {titel or 'alle'}{' · ' + a.farben.upper() if a.farben else ''}"
           f"{' · nur freie' if a.nur_frei else ''}: {len(out)} Karten")
-    for r, b, f, decks in out[:a.limit]:
-        w = "; ".join(x for x in r["Schlüsselwörter"].split("; ") + [f"({x})" for x in r["Erwähnt"].split("; ") if x] if x)
+    for r, b, f, decks, treffer in out[:a.limit]:
         pak = "; ".join(p for p in r["Pakete"].split("; ") if not arch or p.startswith(arch + "."))
+        zusatz = "; ".join(treffer) if worte else "; ".join(x for x in (r["Schlüsselwörter"], r["Trigger"]) if x)
         print(f"  {r['Name']} | {r['Farbidentität']} | {r['Typ']} | frei {f}/{b}"
-              + (f" | Decks {decks}" if decks else "") + (f" | {pak}" if pak else "") + (f" | {w}" if w else ""))
+              + (f" | Decks {decks}" if decks else "") + (f" | {pak}" if pak else "") + (f" | {zusatz}" if zusatz else ""))
     if len(out) > a.limit:
         print(f"  … {len(out) - a.limit} weitere (--limit)")
 
@@ -1200,8 +1281,9 @@ def main():
     p.add_argument("--archetyp", help="Schlüssel (tokens, aristokraten, …) oder Teil des Namens")
     p.add_argument("--paket", help="nur dieses Paket des Archetyps (z. B. payoff)")
     p.add_argument("--breit", action="store_true", help="auch reine Typ-Pakete (z. B. jedes Artefakt bei Artefakte)")
-    p.add_argument("--wort", nargs="*", help="Schlüsselwörter (alle müssen vorkommen), z. B. Flying Lifelink")
-    p.add_argument("--nur-eigene", action="store_true", help="Schlüsselwörter nur, wenn die Karte sie selbst hat")
+    p.add_argument("--wort", nargs="*", help="Begriffe (alle müssen vorkommen): Schlüsselwörter, Aktionen, Trigger, "
+                                            "z. B. Flying Lifelink · Exile · Dies · \"Dies (andere)\"")
+    p.add_argument("--nur", choices=["eigene", "aktion", "trigger"], help="nur in dieser Spalte suchen")
     p.add_argument("--farben", help="Farbidentität höchstens diese Farben, z. B. RWB")
     p.add_argument("--typ", help="Teil der Typzeile, z. B. Creature")
     p.add_argument("--nur-frei", action="store_true")
