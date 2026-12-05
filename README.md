@@ -2,7 +2,7 @@
 
 **Ein Magic-Assistent für Claude:** Er baut und upgradet Commander-Decks aus deinen eigenen Karten, führt deinen Bestand und beantwortet Regelfragen – auf Deutsch, mit Preisen in Euro (Cardmarket) und mit fertigen PDFs.
 
-Stand **V1.13.0** (05.12.2026) · Sprache Deutsch · Lizenz MIT · Privatprojekt · Aufwand bisher: 5 Arbeitstage (25.–29.10.2026), davon gemessen 2,5 h · 315 Mio. Token · ≈ 117 € API-Gegenwert ([Details](#aufwand-und-kosten))
+Stand **V1.14.0** (05.12.2026) · Sprache Deutsch · Lizenz MIT · Privatprojekt · Aufwand bisher: 5 Arbeitstage (25.–29.10.2026), davon gemessen 2,5 h · 315 Mio. Token · ≈ 117 € API-Gegenwert ([Details](#aufwand-und-kosten))
 
 > **Privatprojekt – aber zum Nachbauen gedacht.** Ich habe dieses Projekt für meine eigene Sammlung und meine Spielgruppe gebaut. Es ist kein fertiges Produkt und es gibt keinen Support. Trotzdem darf es jeder nutzen, kopieren und verändern, um sich damit seinen eigenen Deckbau- und Sammlungs-Agenten zu bauen. Deine Daten bleiben dabei in deinem Claude-Konto – in diesem Repo liegen nur Anleitungen und Werkzeuge.
 
@@ -329,7 +329,7 @@ Claude bekommt in jedem Gespräch einen kleinen Rechner mit Python. Dort laufen 
 | **Deckbau-Assistent** (`deckbau.py`) | Passung, Kandidaten, Tauschpaare, Qualitätskontrolle, Abnahme, Gegenlauf, Verkaufsprüfung | Vorschläge, die auf deinem Bestand beruhen |
 | **Bewertung** (`bewertung.py`) | ein Regelwerk für alle: Rollen, Wert, Oracle-Bezug, Kompromiss-Stufen, Klassen A–D | gleiche Maßstäbe für jedes Deck |
 | **Simulation** (`simulation.py`) | spielt die ersten Züge eines Decks tausendfach durch | Du siehst, ob das Deck verlässlich startet |
-| **Archetypen** (`archetypen.py`) | Richtwerte je Archetyp aus den EDHREC-Durchschnittsdecks (Tokens, Landfall, Aristocrats …); Lookup-Tabelle je Bestandskarte mit Schlüsselwörtern, Aktionen, Triggern und Archetypen, Kartenpools über alle Farben (`pool`) | Lücken fallen auf, bevor sie im Spiel wehtun; „Welche Karten mit Flying und Lifelink habe ich frei?“ oder „Wer triggert, wenn andere sterben?“ in einem Befehl |
+| **Archetypen** (`archetypen.py`) | Richtwerte je Archetyp aus den EDHREC-Durchschnittsdecks (Tokens, Landfall, Aristocrats …); Lookup-Tabelle je Bestandskarte mit Schlüsselwörtern, Aktionen, Triggern, Scryfall-Tags als zweiter Quelle und Archetypen – nach jedem Datenbank-Bau automatisch aktuell; Kartenpools über alle Farben (`pool`) mit Oberbegriffen, deutschen Namen und Volltext-Netz | Lücken fallen auf, bevor sie im Spiel wehtun; „Welche Karten mit Flying und Lifelink habe ich frei?“ oder „Wer triggert, wenn andere sterben?“ in einem Befehl |
 | **PDF-Ersteller** (`kartenbilder.py`) | Deck-PDF, Tauschübersicht, Einkaufsliste, Fazit und Verkaufsliste mit Kartenbildern; Listen mit anklickbaren Kästchen zum Abhaken | Etwas zum Ausdrucken oder fürs Handy |
 | **Protokoll, Pakete, Zugang** (`protokoll.py`, `paket.py`, `zugang.py`) | nur im Projekt: Änderungsprotokoll, Datentransport, Passwort und Rollen | Nachvollziehbar, was wann geändert wurde |
 

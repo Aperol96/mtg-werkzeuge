@@ -61,6 +61,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import sys
 import time
 import unicodedata
@@ -969,6 +970,19 @@ def build(args):
     con.commit()
     m = dict(con.execute("SELECT match, SUM(qty) FROM collection GROUP BY match").fetchall())
     print("Zuordnung Sammlung (Karten):", m)
+
+
+def metadaten_nachziehen(args):
+    """Fester Schritt nach jedem Bau (V1.14): Lookup-Tabelle data/karten_metadaten.csv (Schlüsselwörter, Aktionen,
+    Trigger, Tag-Begriffe, Archetypen je Bestandskarte) auf den neuen Bestand bringen – neue Karten aus Kauf oder Scan
+    bekommen so sofort ihre Metadaten; geschrieben wird nur bei Änderungen. Nur im Arbeitsordner mit data/."""
+    if not os.path.isdir("data") or os.path.abspath(args.db) != os.path.abspath("mtg.sqlite"):
+        return
+    werkzeug = os.path.join(os.path.dirname(os.path.abspath(__file__)), "archetypen.py")
+    r = subprocess.run([sys.executable, werkzeug, "metadaten", "--kurz"], capture_output=True, text=True)
+    zeile = (r.stdout.strip().splitlines() or [""])[-1]
+    print(f"Metadaten: {zeile}" if r.returncode == 0 else
+          f"!! Metadaten nicht nachgezogen ({(r.stderr.strip().splitlines() or ['?'])[-1]}) – `archetypen.py metadaten`")
 
 
 # ----------------------------------------------------------------- Abfragen
@@ -1946,7 +1960,8 @@ def main():
     mx.add_argument("--journal", default="data/buchungen.csv")
     args = ap.parse_args()
     if args.cmd == "build":
-        return build(args)
+        build(args)
+        return metadaten_nachziehen(args)
     if args.cmd == "basis-teilen":
         return cmd_basis_teilen(None, args)
     con = sqlite3.connect(args.db)

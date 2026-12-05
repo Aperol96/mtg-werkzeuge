@@ -55,7 +55,42 @@ def test_metadaten_und_pool(arbeit):
     out = ok(lauf(arbeit, "archetypen.py", "metadaten"))
     assert "Karten" in out and (arbeit / "data" / "karten_metadaten.csv").exists()
     kopf = (arbeit / "data" / "karten_metadaten.csv").read_text(encoding="utf-8").splitlines()[1]
-    assert kopf.startswith("Name,Farbidentität,Typ,Schlüsselwörter,Erwähnt,Aktionen,Trigger,Archetypen,Pakete")
+    assert kopf.startswith("Name,Farbidentität,Typ,Schlüsselwörter,Erwähnt,Aktionen,Trigger,Tag-Begriffe,Archetypen,Pakete")
     assert "Pool" in ok(lauf(arbeit, "archetypen.py", "pool", "--archetyp", "tokens"))
     assert "Pool" in ok(lauf(arbeit, "archetypen.py", "pool", "--wort", "Flying", "--farben", "WG"))
     assert "Pool" in ok(lauf(arbeit, "archetypen.py", "pool", "--wort", "ETB", "--nur", "trigger"))
+
+
+def test_tag_begriffe_und_synonyme():
+    import archetypen as A
+    k = karte("Testklinge", "Creature — Human", "Hier steht nichts Passendes.", tags=["flicker-creature", "draw"])
+    m = A.karten_metadaten(k, katalog())
+    assert {"Blink", "Draw"} <= m["Tag-Begriffe"]           # Tag kennt es, Muster nicht
+    namen, tags = A.erweitere("Removal")
+    assert {"destroy", "exile", "bounce"} <= namen and "removal" in tags
+    assert "flying" in A.erweitere("Flugfähigkeit")[0]
+
+
+def test_pool_netz_abgleich(arbeit):
+    ok(lauf(arbeit, "archetypen.py", "metadaten"))
+    out = ok(lauf(arbeit, "archetypen.py", "pool", "--text", "draw"))
+    assert "Pool" in out and ("[Text]" in out or ": 0 Karten" in out)
+    assert "Pool" in ok(lauf(arbeit, "archetypen.py", "pool", "--wort", "removal"))
+    assert "Pool" in ok(lauf(arbeit, "archetypen.py", "pool", "--tag", "removal"))
+    assert "nur Tag" in ok(lauf(arbeit, "archetypen.py", "abgleich"))
+    assert (arbeit / "out" / "abgleich-muster-tags.md").exists()
+
+
+def test_bau_zieht_metadaten_nach(arbeit):
+    """Fester Ablauf: Nach jedem Bau bekommt jede Bestandskarte ihre Metadaten (neue Karten sofort)."""
+    (arbeit / "data").mkdir(exist_ok=True)
+    csv_pfad = arbeit / "data" / "karten_metadaten.csv"
+    ok(lauf(arbeit, "archetypen.py", "metadaten"))
+    zeilen = csv_pfad.read_text(encoding="utf-8").splitlines()
+    voll = len(zeilen)
+    csv_pfad.write_text("\n".join(zeilen[:-1]) + "\n", encoding="utf-8")      # eine Karte „fehlt“ (wie ein Neuzugang)
+    out = ok(lauf(arbeit, "mtg_db.py", "build", "--sammlung", "sammlung.csv", "--decks", "decks/testdeck.txt",
+                  "--config", "deck_namen.json", "--vormerkungen", "keine.csv"))
+    assert "Metadaten:" in out
+    assert len(csv_pfad.read_text(encoding="utf-8").splitlines()) == voll
+    assert "unverändert" in ok(lauf(arbeit, "archetypen.py", "metadaten"))
