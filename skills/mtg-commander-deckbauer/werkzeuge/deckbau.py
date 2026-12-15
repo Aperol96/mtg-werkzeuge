@@ -852,10 +852,10 @@ def bracket_zeile(con, cmdr, main, bracket=3):
             cb = v["combo"]
             karten = [u["card"]["name"] for u in cb.get("uses", [])]
             art = "2 Karten" if v.get("definitelyTwoCard") else "2 Karten (strittig)" if v.get("arguablyTwoCard") else f"{len(karten)} Karten"
-            if v.get("definitelyTwoCard") or v.get("arguablyTwoCard"):
-                zwei.append(" + ".join(karten))     # seit 14.12.2026: auch strittige zählen (harte Grenze)
-                if not v.get("definitelyTwoCard"):
-                    strittig.append(" + ".join(karten))
+            if v.get("definitelyTwoCard"):
+                zwei.append(" + ".join(karten))     # eindeutige 2-Karten-Combo: harte Grenze (Bracket 1–3 gesperrt)
+            elif v.get("arguablyTwoCard"):
+                strittig.append(" + ".join(karten))  # V1.15.1: strittig = Einschätzung, kein automatischer Verstoß
             alle_combos.append(karten)
             combos_txt.append(f"{art}: {' + '.join(karten)} (Spellbook-Tag {cb.get('bracketTag')}, speed {v.get('speed')})")
         sb_tag = res.get("bracketTag")
@@ -880,7 +880,7 @@ def bracket_zeile_text(bz, bracket):
              f"{'MLD: ' + ', '.join(mld) if mld else 'keine MLD'} – "
              f"{f'Extra Turns {len(xt)}: ' + ', '.join(xt) if xt else 'keine Extra Turns'} – "
              f"{'2-Karten-Combos: ' + '; '.join(zwei) if zwei else 'keine 2-Karten-Combo'}"
-             + (" (strittig: " + "; ".join(bz["strittig"]) + ")" if bz.get("strittig") else ""))
+             + (" – strittige 2-Karten-Combo (Einschätzung): " + "; ".join(bz["strittig"]) if bz.get("strittig") else ""))
     return {"limit": limit, "fast_limit": flim, "zeile": zeile}
 
 
@@ -893,8 +893,7 @@ def grenz_verstoesse(bz, bracket):
     if len(fast) > r["fast"] and r["gc"]:
         v.append(f"schnelles Mana ({', '.join(fast)}) – Bracket {bracket} erlaubt {r['fast']}")
     if bz["zwei"] and not r["zwei"]:
-        v.append("2-Karten-Combo: " + "; ".join(bz["zwei"])
-                 + (" (laut Commander Spellbook strittig – zählt als Combo)" if bz.get("strittig") else ""))
+        v.append("2-Karten-Combo: " + "; ".join(bz["zwei"]))
     if len(bz["xt"]) > r["xt"]:
         v.append(f"{len(bz['xt'])} Extra-Turn-Karten ({', '.join(bz['xt'])}) – Bracket {bracket} erlaubt {r['xt']}")
     if bz["mld"] and not r["mld"]:
@@ -1055,6 +1054,8 @@ def cmd_pruefen(con, a):
         print("  Combo " + t)
     for v in grenz_verstoesse(bz, a.bracket):
         warn.append(f"Bracket {a.bracket} überschritten (Regeln {REGELSTAND}): {v}")
+    if bz.get("strittig") and a.bracket <= 3:
+        warn.append("strittige 2-Karten-Combo (Einschätzung, kein automatischer Verstoß): " + "; ".join(bz["strittig"]))
     if len(bz["xt"]) == 1 and a.bracket <= 3:
         warn.append(f"Extra-Turn-Karte {bz['xt'][0]}: erlaubt, aber nur ohne Rekursion/Wiederholung (Absicht prüfen)")
     if a.combos_fehlend:
@@ -1842,10 +1843,12 @@ def abnahme_punkte(d, basis=None):
               + (f" (schnelles Mana {len(bz.get('fast', []))})" if bz.get("fast") else "")
               + (", keine 2-Karten-Combo" if not bz["zwei"] else "") + (", keine MLD" if not bz["mld"] else "")
               + (f", Extra Turns {len(bz['xt'])}" if bz["xt"] else ", keine Extra Turns"))
-    status = "✗" if hart else ("offen" if len(bz["xt"]) == 1 and d.get("bracket", 3) <= 3 else "✓")
+    offen_b = d.get("bracket", 3) <= 3 and (len(bz["xt"]) == 1 or bz.get("strittig"))
+    status = "✗" if hart else ("offen" if offen_b else "✓")
     pk.append((f"Harte Grenzen Bracket {d.get('bracket', 3)} (Regeln {REGELSTAND}: Game Changer, schnelles Mana, "
                "2-Karten-Combos, Extra Turns, MLD)",
-               "; ".join(hart) or (ok_txt + (" – Extra-Turn-Karte nur ohne Rekursion" if status == "offen" else "")),
+               "; ".join(hart) or (ok_txt + (" – Extra-Turn-Karte nur ohne Rekursion" if len(bz["xt"]) == 1 and status == "offen" else "")
+                                   + (" – strittige 2-Karten-Combo prüfen: " + "; ".join(bz["strittig"]) if bz.get("strittig") and status == "offen" else "")),
                status))
     unter = [f"{ROLLE_NAME[k]} {z[k]}/{ak['soll'][k][0]}" for k in KERN if z[k] < ak["soll"][k][0]]
     pk.append((f"Rollen auf Richtwert ({ak['soll']['ramp'][2]})", "; ".join(unter) or "alle Rollen ≥ Minimum",
@@ -2151,9 +2154,6 @@ def bracket_einstufung(bz):
         if stufe == 4:
             offen.append("5 (Unlimited), wenn das Deck ohne Rücksicht auf Grenzen bzw. auf cEDH-Niveau gebaut ist "
                          "(Einschätzung)")
-        if bz.get("strittig") and not grenz_verstoesse({**bz, "zwei": [], "strittig": []}, 3):
-            offen.append("einziger Grund ist eine strittige 2-Karten-Combo – nach den Regeln vom 14.12.2026 zählt "
-                         "sie (Absicht); eine Karte der Combo raus → Bracket 3")
     elif stufe == 3:
         gruende = [f"{len(gc)} Game Changer ({', '.join(gc)}), kein schnelles Mana, keine 2-Karten-Combo"]
         offen.append("Bracket 3 erwartet ≈ 7 Züge – gewinnt das Deck regelmäßig bis Zug 6, gehört es in Bracket 4 "
@@ -2161,6 +2161,10 @@ def bracket_einstufung(bz):
     else:
         gruende = ["keine Game Changer, keine 2-Karten-Combo, höchstens eine Extra-Turn-Karte, keine MLD"]
         offen.append("1 statt 2, wenn das Deck klar Thema vor Stärke spielt (Einschätzung)")
+    if bz.get("strittig") and stufe <= 3:
+        offen.append("strittige 2-Karten-Combo laut Commander Spellbook: " + "; ".join(bz["strittig"])
+                     + " – Wizards definiert „two-card combo“ nicht; zählt nur, wenn sie eine Schleife, einen Lock gegen "
+                     "die Gegner oder einen Sieg bringt (Einschätzung, im Deckregister festhalten)")
     if len(xt) == 1 and stufe <= 3:
         offen.append(f"Extra-Turn-Karte {xt[0]} – eine ist erlaubt, aber nicht mit Rekursion/Wiederholung "
                      "(sonst Bracket 4)")
@@ -2195,6 +2199,9 @@ def bracket_waechter(alt, neu, ziel):
         hinw.append(f"ℹ neue Combo mit {len(c)} Karten: {' + '.join(sorted(c))} – kein Bracket-Wechsel "
                     "(nur 2-Karten-Combos sind in Bracket 1–3 gesperrt), aber im Vorschlag nennen und die Spielgruppe "
                     "informieren")
+    for c in sorted(menge(bn.get("strittig", [])) - menge(ba.get("strittig", [])), key=sorted):
+        hinw.append(f"ℹ neue strittige 2-Karten-Combo: {' + '.join(sorted(c))} – Einschätzung: Schleife, Lock gegen die "
+                    "Gegner oder Sieg? Dann wie eine 2-Karten-Combo behandeln")
     if ziel == a:
         if n > a:
             warn.append(f"⚠ Bracket-Wechsel: der Entwurf geht von Bracket {a} auf {n} – "

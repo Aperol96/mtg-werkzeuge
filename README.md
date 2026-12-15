@@ -2,7 +2,7 @@
 
 **Ein Magic-Assistent für Claude:** Er baut und upgradet Commander-Decks aus deinen eigenen Karten, führt deinen Bestand und beantwortet Regelfragen – auf Deutsch, mit Preisen in Euro (Cardmarket) und mit fertigen PDFs.
 
-Stand **V1.15.0** (15.12.2026) · Sprache Deutsch · Lizenz MIT · Privatprojekt · Aufwand bisher: 5 Arbeitstage (25.–29.10.2026), davon gemessen 2,5 h · 315 Mio. Token · ≈ 117 € API-Gegenwert ([Details](#aufwand-und-kosten))
+Stand **V1.15.1** (15.12.2026) · Sprache Deutsch · Lizenz MIT · Privatprojekt · Aufwand bisher: 5 Arbeitstage (25.–29.10.2026), davon gemessen 2,5 h · 315 Mio. Token · ≈ 117 € API-Gegenwert ([Details](#aufwand-und-kosten))
 
 > **Privatprojekt – aber zum Nachbauen gedacht.** Ich habe dieses Projekt für meine eigene Sammlung und meine Spielgruppe gebaut. Es ist kein fertiges Produkt und es gibt keinen Support. Trotzdem darf es jeder nutzen, kopieren und verändern, um sich damit seinen eigenen Deckbau- und Sammlungs-Agenten zu bauen. Deine Daten bleiben dabei in deinem Claude-Konto – in diesem Repo liegen nur Anleitungen und Werkzeuge.
 
@@ -346,7 +346,7 @@ Das Projekt ist an **sieben Arbeitstagen vom 25. bis 31.10.2026** entstanden –
 | 29.10.2026 | Verkaufsliste, externes Review umgesetzt (Bewertung, Abnahme, Simulation), Gegentests, Gegenlauf, Plugin und README | 2,5 h · 315 Mio. Token · ≈ 117 € |
 | 30.10.2026 | Einkaufsliste-PDF, Abhak-Kästchen, neue EDHREC-Richtwerte, Verkaufsliste mit Bedenken; Weitergabe nur noch über dieses Repo | – |
 | 31.10.2026 | V1.9: Ziel-Bracket im Fragenplan, Ausgangsbracket, Bracket-Wächter (`deckbau.py bracket`) | – |
-| 15.12.2026 | V1.15.0: Commander-Update vom 14.12.2026 – neue Bracket-Namen (Battlecruiser, Clash, High-Power, Unlimited), Bracket 3 ohne 2-Karten-Combos und ohne schnelles Mana, Bracket 4 bis 6 Game Changer (≤ 3 schnelles Mana), MLD nur Bracket 5, 59 Game Changer in fünf Kategorien, Griselbrand und Sylvan Primordial entbannt | – |
+| 15.12.2026 | V1.15.0: Commander-Update vom 14.12.2026 – neue Bracket-Namen (Battlecruiser, Clash, High-Power, Unlimited), Bracket 3 ohne 2-Karten-Combos und ohne schnelles Mana, Bracket 4 bis 6 Game Changer (≤ 3 schnelles Mana), MLD nur Bracket 5, 59 Game Changer in fünf Kategorien, Griselbrand und Sylvan Primordial entbannt; V1.15.1: „strittige“ 2-Karten-Combos (Commander Spellbook) sind Einschätzung, kein automatischer Verstoß | – |
 | 26.11.2026 | V1.10.2: Spellbinder aus den Routinen genommen – externe Prüfung mit Evoke, Nerd Leagues und playgroup.gg, externe Decks nur noch Moxfield und Evoke; Matchup-Precons per Websuche | – |
 | 30.11.2026 | V1.11.0: Tauschbild zeigt je Karte SAMMLUNG/KAUFEN/IN ANDEREM DECK und den Decknamen; Instant-Interaktion (≥ 4) ist Abnahme-Punkt; `deckbau.py kategorien` (A–F mit Kaufpreis, Sparpotenzial, Festlegungen je Deck) und `partner` (Tauschpartner ohne Richtwert-Bruch); Bezug für Verstärker aktivierter Commander-Fähigkeiten (Kopieren, Enttappen, Eile, Todesberührung/Lebensverknüpfung, Schaden verdoppeln); Datenbank frischt sich nach Vormerkungen selbst auf (`start.py db-neu`); `protokoll.py nachziehen-aendern`; Versionsnamen V/AV/BV | – |
 | 27.11.2026 | V1.10.3: Maybeboard bindet Karten ans Deck – Raus-Karten kommen beim Buchen ins Maybeboard, zählen nicht als freie Sammlung und bleiben im Soll-Stand (`// Maybeboard`) | – |

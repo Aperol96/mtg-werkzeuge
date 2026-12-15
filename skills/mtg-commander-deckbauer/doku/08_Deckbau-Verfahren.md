@@ -141,7 +141,7 @@ Wunsch: Bei jedem Bau und jedem Upgrade wird im Gespräch gefragt, welches Brack
 |---|---|
 | keine Game Changer, keine 2-Karten-Combo, höchstens eine Extra-Turn-Karte, keine MLD | 2 Battlecruiser – oder 1 Exhibition, wenn das Deck erkennbar Thema vor Stärke spielt (Einschätzung) |
 | 1–3 Game Changer, keiner davon schnelles Mana; keine 2-Karten-Combo, höchstens eine Extra-Turn-Karte, keine MLD | 3 Clash |
-| 4–6 Game Changer, 1–3 schnelles Mana, eine 2-Karten-Combo (auch „strittig“ laut Spellbook) oder zwei und mehr Extra-Turn-Karten; keine MLD | 4 High-Power – 5, wenn das Deck erkennbar ohne Rücksicht auf Grenzen bzw. auf cEDH-Niveau gebaut ist (Einschätzung) |
+| 4–6 Game Changer, 1–3 schnelles Mana, eine 2-Karten-Combo (eindeutig laut Spellbook; „strittige“ nur nach Einschätzung, `01a`) oder zwei und mehr Extra-Turn-Karten; keine MLD | 4 High-Power – 5, wenn das Deck erkennbar ohne Rücksicht auf Grenzen bzw. auf cEDH-Niveau gebaut ist (Einschätzung) |
 | mehr als 6 Game Changer, mehr als 3 schnelles Mana oder MLD | 5 Unlimited |
 
 - Die harten Grenzen sind Daten und gelten im Projekt hart (Admin, 15.12.2026); 1 gegen 2, 4 gegen 5 und das Tempo (Bracket 3 ≈ 7 Züge – gewinnt das Deck regelmäßig bis Zug 6, gehört es in 4) sind Einschätzung und werden so gekennzeichnet. Brackets beschreiben die Absicht: Wirkt ein Deck ohne Game Changer deutlich stärker als Bracket 2 (Spellbook-Einstufung, Tutoren, Kurve, Stärke-Index), sagt Claude das ehrlich.
@@ -265,7 +265,7 @@ Ein Deck ist erst fertig, wenn es die Abnahme besteht – neu gebaut oder nach e
 | # | Prüfpunkt | bestanden, wenn … |
 |---|---|---|
 | 1 | Deck legal | 100 Karten, Singleton, Farbidentität, Banlist |
-| 2 | Harte Grenzen (Regeln 14.12.2026, `01a`) | Grenzen des Ziel-Brackets – Bracket 3: ≤ 3 Game Changer, kein schnelles Mana, **keine 2-Karten-Combo** (auch „strittig“ laut Spellbook → nicht bestanden), höchstens eine Extra-Turn-Karte, keine MLD; eine einzelne Extra-Turn-Karte → „offen“ (Rekursion im Deck?) |
+| 2 | Harte Grenzen (Regeln 14.12.2026, `01a`) | Grenzen des Ziel-Brackets – Bracket 3: ≤ 3 Game Changer, kein schnelles Mana, **keine 2-Karten-Combo** (eindeutig laut Spellbook → nicht bestanden), höchstens eine Extra-Turn-Karte, keine MLD; eine einzelne Extra-Turn-Karte (Rekursion im Deck?) oder eine „strittige“ 2-Karten-Combo (Schleife, Lock, Sieg?) → „offen“ |
 | 3 | Rollen auf Richtwert | jede Kernrolle (Länder, Ramp, Kartenvorteil, gezielte und Massen-Interaktion, Schutz) ≥ Minimum des Ziel-Archetyps |
 | 4 | Interaktion nach Ziel und Tempo | Kreatur ≥ 5, Artefakt ≥ 2, Verzauberung ≥ 2, Friedhof ≥ 1 und ≥ 4 Interaktion mit Instant-Tempo (seit V1.11 Abnahme-Punkt, vorher nur Warnung in `pruefen`; Einschätzung, vorläufig) |
 | 5 | Siegwege | ≥ 2 Siegwege mit konkreten Karten (Kampf/Go-wide, Drain/Aristokraten, Voltron, große Kreaturen, Direktschaden, alternativer Sieg, Mill, Combo) |

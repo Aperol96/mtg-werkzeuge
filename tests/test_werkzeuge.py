@@ -157,8 +157,10 @@ def test_bracket_einstufung_und_waechter():
     assert D.bracket_einstufung(bz(mld=["Armageddon"]))["stufe"] == 5         # MLD nur noch in Bracket 5
     assert D.bracket_einstufung(bz(xt=["Time Warp"]))["stufe"] == 2          # eine Extra-Turn-Karte ist erlaubt
     assert D.bracket_einstufung(bz(xt=["Time Warp", "Temporal Mastery"]))["stufe"] == 4
-    e = D.bracket_einstufung(bz(gc=["X"], zwei=["A + B"], strittig=["A + B"]))
-    assert e["stufe"] == 4 and any("strittig" in g for g in e["gruende"]) and any("Bracket 3" in o for o in e["offen"])
+    # V1.15.1: strittige 2-Karten-Combo (Spellbook „arguably“) ist Einschätzung, kein Verstoß
+    e = D.bracket_einstufung(bz(gc=["X"], strittig=["A + B"]))
+    assert e["stufe"] == 3 and any("strittige 2-Karten-Combo" in o for o in e["offen"])
+    assert not D.grenz_verstoesse(bz(strittig=["A + B"]), 2)
     assert D.BRACKET_NAME[3] == "Clash" and D.GC_LIMIT[4] == 6 and D.FAST_LIMIT[3] == 0
 
     def stand(**k):
