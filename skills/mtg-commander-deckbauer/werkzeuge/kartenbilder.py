@@ -1643,7 +1643,7 @@ Bracket <B> | <n>/3 Game Changer
 ## Fazit
 <2–3 Sätze Spielplan und was sich ändert.>
 
-> **Bracket-Zeile:** <Bracket 3 – n/3 Game Changer (…) – keine MLD, keine Extra-Turn-Ketten, kein frühes 2-Karten-Combo>
+> **Bracket-Zeile:** <Bracket 3 (Clash) – n/3 Game Changer (…) – keine MLD – keine Extra Turns – keine 2-Karten-Combo>
 
 ## Die Änderungen
 | raus | warum raus | rein | warum rein | Status |

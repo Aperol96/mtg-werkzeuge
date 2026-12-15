@@ -53,14 +53,14 @@ Zweck: Damit ich (Claude) sofort weiß, wo ich welche Information finde, welche 
   - *Synergy* – Anteil bei diesem Commander minus Anteil in allen Decks derselben Farbidentität. Hoch = commander-spezifisch, niedrig/negativ = generischer Staple.
   - *Salt* – Durchschnitt einer jährlichen Community-Umfrage (wie unangenehm ist die Karte zu spielen gegen). Misst Spielgefühl, nicht Stärke.
 - **Filter:** Bracket (1–5), Budget (günstig/teuer), Themen/Tags; Gruppieren und Sortieren nach Synergy, Preis, Salt, Manawert; Decks mit/ohne bestimmte Karten.
-- **URL-Muster:** `edhrec.com/commanders/<commander-slug>[/<bracket>][/budget|/expensive]` – Bracket-Segmente `/exhibition`, `/core`, `/upgraded`, `/optimized`, `/cedh`; Budget als `/budget` oder kombiniert `/upgraded/budget`; Precon-Seiten `edhrec.com/precon/<deck-slug>/<commander-slug>` (alle getestet 25.10.2026).
+- **URL-Muster:** `edhrec.com/commanders/<commander-slug>[/<bracket>][/budget|/expensive]` – Bracket-Segmente `/exhibition`, `/core`, `/upgraded`, `/optimized`, `/cedh` (alte Namen, Stand 15.12.2026; Zuordnung zu den neuen Brackets in `01a`); Budget als `/budget` oder kombiniert `/upgraded/budget`; Precon-Seiten `edhrec.com/precon/<deck-slug>/<commander-slug>` (alle getestet 25.10.2026).
 - **Fallen:** Popularität ≠ Stärke; Precon-Listen verzerren; neue Commander = kleine Stichprobe.
 - **Zugriff für Claude:** Seiten per WebFetch, Rohdaten per Skript über json.edhrec.com (siehe Abschnitt 8).
 
 ### Commander Spellbook – commanderspellbook.com (Combo-Daten hinter EDHREC)
 - Datenbank für unendliche Combos, Locks und Siegbedingungen mit Voraussetzungen, Schritten, Ergebnis und Preis. Speist die Combo-Seiten von EDHREC; die Werkzeuge fragen sie direkt ab (Find My Combos, `estimate-bracket`).
 - **Find My Combos:** Deckliste einfügen → Combos im Deck + Combos, denen nur eine Karte fehlt.
-- **Combo-Einstufung** (pro Combo, nicht pro Deck): Ruthless, Spicy, Powerful, Core, Oddball, Exhibition. Wichtig für Bracket 3 (keine frühen 2-Karten-Combos).
+- **Combo-Einstufung** (pro Combo, nicht pro Deck): Ruthless, Spicy, Powerful, Core, Oddball, Exhibition. Wichtig für Bracket 1–3: dort seit 14.12.2026 gar keine 2-Karten-Combos (`01a`).
 - **Zugriff für Claude:** API per Skript, inkl. Find My Combos (siehe Abschnitt 8).
 
 ### Scryfall – scryfall.com (Hauptquelle: Kategorien, Themen, Kartendaten)
@@ -157,7 +157,7 @@ Genaue Tag-Namen auf tagger.scryfall.com nachschlagen.
 
 Ramp-Wahrscheinlichkeit: Mit 10 Ramp-Karten ca. 54 % mindestens eine in der Starthand, ca. 63 % bis Zug 2; mit 12 ca. 61 % / 70 %.
 
-**Anpassen:** niedrige Kurve/Aggro → 35–36 Länder; Landfall → mehr Länder; Commander zieht selbst Karten → weniger Draw; Bracket 4 → mehr effiziente Interaktion (≤ 2 MV), Tutoren, schnelles Mana.
+**Anpassen:** niedrige Kurve/Aggro → 35–36 Länder; Landfall → mehr Länder; Commander zieht selbst Karten → weniger Draw; Bracket 4 → mehr effiziente Interaktion (≤ 2 MV), Tutoren, schnelles Mana (höchstens 3 Game Changer „Permanent Fast Mana“, `01a`).
 
 ### 4.2 Rollen-Zählung (bei jeder Analyse)
 Jede Karte bekommt eine Primärrolle (+ optional Nebenrolle): Land · Ramp · Kartenvorteil · Gezielte Interaktion · Wipe · Schutz · Engine · Enabler · Payoff · Wincon · Utility. Dazu: Kurve (Durchschnitts-MV ohne Länder), Farbpips vs. Farbquellen, Anteil getappter Länder. Grundlage der Kategorien sind die Scryfall-Funktionstags (Abschnitt 0).
@@ -184,8 +184,8 @@ Jede Karte bekommt eine Primärrolle (+ optional Nebenrolle): Land · Ramp · Ka
 | Bereich | Meta ist … | Datenquellen |
 |---|---|---|
 | Bracket 1–3 (Casual) | vor allem die eigene Spielgruppe | Erst Gruppe erfassen (Decks, Tempo, Interaktion), dann EDHREC (üblich?) + playgroup.gg (gewinnt?) + TopDeck.gg B3-Events |
-| Bracket 4 | Gruppe + effiziente Standardpakete | EDHREC Bracket-4-Filter, „Optimized"-Listen auf Moxfield/Archidekt |
-| Bracket 5 (cEDH) | Turnier-Meta | EDHTop16 (3 Monate, große Turniere), cEDH DDB |
+| Bracket 4 (High-Power) | Gruppe + effiziente Standardpakete | EDHREC-Filter `optimized`, „Optimized"-/„High-Power"-Listen auf Moxfield/Archidekt |
+| Bracket 5 (Unlimited, inkl. cEDH) | Turnier-Meta | EDHTop16 (3 Monate, große Turniere), cEDH DDB |
 
 - **Kennzahlen:** Inclusion · Synergy · Siegquote (normalisiert 25 %) · Winrate-Lift einer Karte · Conversion-Rate · Meta-Anteil · Salt.
 - **Conversion schlägt Meta-Anteil** als Stärke-Indikator (Beliebtheit ≠ Erfolg).
@@ -223,7 +223,7 @@ Jede Karte bekommt eine Primärrolle (+ optional Nebenrolle): Land · Ramp · Ka
 **Faustregeln**
 - Grenznutzen sinkt: die ersten ca. 10 Upgrades bringen am meisten.
 - Übliche Reihenfolge: Manabasis-Fehler beheben → Interaktion und Kartenvorteil auf Zielwert → Synergie-Payoffs → Luxus.
-- Bracket 3: Die max. 3 Game-Changer-Slots mit der höchsten Wirkung belegen, nicht mit den teuersten Karten.
+- Bracket 3: Die max. 3 Game-Changer-Slots mit der höchsten Wirkung belegen, nicht mit den teuersten Karten – schnelles Mana (Permanent Fast Mana) ist dort nicht erlaubt.
 - Einkauf über Cardmarket-Wants + Shopping Wizard, Porto bündeln – Sammelbestellung aus `10_Geplante-Kaeufe-und-Ideen`.
 
 ---

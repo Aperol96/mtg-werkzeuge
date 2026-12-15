@@ -61,9 +61,9 @@ Zweck: die Ebene zwischen dem allgemeinen Template (`01_Quellen-Framework`, Absc
 
 *Einschätzung:* Die 3 Game-Changer-Slots zu nutzen ist „maximal stark im Rahmen“ – gewählt nach Wirkung im Deck, nicht nach Preis (`01`, Abschnitt 6). Ob ein Deck wirklich Bracket 3 ist, zeigt erst die Spielgruppe; Rückmeldungen nach Partien sind wertvoller als jede Liste.
 
-### 3.4 Combos im Bracket 3
+### 3.4 Combos im Bracket 3 (Clash)
 
-- Regel: keine 2-Karten-Combos, die früh im Spiel gewinnen (`01a_Format-Stand`). Commander Spellbook stuft jede Combo ein (Ruthless, Spicy, Powerful, Oddball, Core, Exhibition); Ruthless und Spicy sind die schärfsten Stufen.
+- Regel (seit 14.12.2026, `01a_Format-Stand`): in Bracket 1–3 **keine** 2-Karten-Combos – auch keine späten; die Combos der Tabelle heben ein Deck in Bracket 4. 3-Karten-Combos und größere bleiben in Bracket 3 erlaubt. Commander Spellbook stuft jede Combo ein (Ruthless, Spicy, Powerful, Oddball, Core, Exhibition); Ruthless und Spicy sind die schärfsten Stufen.
 - *Daten (Commander Spellbook, 27.10.2026)* – bekannte 2-Karten-Combos je Archetyp, jeweils ohne weitere Voraussetzungen:
 
 | Archetyp | Combo | Einstufung |
@@ -198,7 +198,7 @@ Kern-Pakete = *Daten* (Median, Spanne). Schlüsselkarten = EDHREC-Karten mit hoh
 - **Grundrollen:** meiste Länder (39), Ramp 23 (Landsuche zählt als Ramp; Spanne 16–33); dafür nur 6 gezielte Interaktion und 1,5 Wipes.
 - **Schlüsselkarten:** Azusa, Lost but Seeking 49/+42 · Avenger of Zendikar 45/+37 · Felidar Retreat 43/+38 · Tannuk, Memorial Ensign 43/+38 · Ancient Greenwarden 40/+36 · Ramunap Excavator 40/+34 · Harrow 40/+32 · Oracle of Mul Daya 36/+31 · Rampaging Baloths 36/+29; Top-Karten Tatyova, Benthic Druid (61 %), Scute Swarm (49 %), Lotus Cobra (48 %).
 - **Beispiel-Commander:** Hearthhull, the Worldseed · The Necrobloom · Omnath, Locus of Creation · Aesi, Tyrant of Gyre Strait.
-- **Fallen:** zu wenig Interaktion – die Daten zeigen den Trend, Grundsatz 8 gleicht ihn aus. Crop Rotation, Field of the Dead und Gaea's Cradle sind Game Changer; Armageddon-Effekte sind Massen-Landzerstörung (im Bracket 3 verboten).
+- **Fallen:** zu wenig Interaktion – die Daten zeigen den Trend, Grundsatz 8 gleicht ihn aus. Crop Rotation, Field of the Dead und Gaea's Cradle sind Game Changer (Gaea's Cradle als schnelles Mana erst ab Bracket 4); Armageddon-Effekte sind Massen-Landzerstörung (seit 14.12.2026 erst in Bracket 5).
 
 ### 5.9 Voltron (Equipment / Auren)
 - **Plan:** eine Kreatur (meist der Commander) groß, ausweichend und geschützt machen; Sieg über 21 Commander-Schaden.
@@ -222,7 +222,7 @@ Kern-Pakete = *Daten* (Median, Spanne). Schlüsselkarten = EDHREC-Karten mit hoh
 - **Grundrollen:** viel gezielte Interaktion (14, oft ETB-Removal), Kartenvorteil 17, Schutz 11 (Flicker schützt), Counterspells 3,5.
 - **Schlüsselkarten:** Essence Flux 39/+35 · Eerie Interlude 38/+35 · Displacer Kitten 38/+33 · Momentary Blink 36/+33 · Conjurer's Closet 35/+32 · Restoration Angel 33/+30; Top-Karten Ephemerate (65 %), Soulherder (55 %), Cloudshift (49 %), Ghostly Flicker (48 %), Panharmonicon (39 %).
 - **Beispiel-Commander:** Brago, King Eternal · Niko, Light of Hope · Atraxa, Grand Unifier · Pantlaza, Sun-Favored.
-- **Fallen:** ETB-Kreaturen ohne Flicker sind nur langsames Midrange; Schleifen um Displacer Kitten und die Combos aus Abschnitt 3.4 heben das Bracket.
+- **Fallen:** ETB-Kreaturen ohne Flicker sind nur langsames Midrange; Displacer Kitten ist seit 14.12.2026 Game Changer (Combo-Teil); Schleifen um ihn und die Combos aus Abschnitt 3.4 heben das Bracket.
 
 ### 5.12 Kindred (Tribal)
 - **Plan:** Dichte eines Kreaturtyps, Lords und Typ-Payoffs, Kartenvorteil über den Typ.

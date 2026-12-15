@@ -36,8 +36,8 @@ Brackets gelten nur für Commander – hier zählt die Format-Legalität.
 - **Status:** Idee · im Bau · spielbereit · Upgrade geplant · zerlegt (gleiche Regeln für alle Decks; Vorhaben stehen als Idee in `10`)
 - **Ideen zu bestehenden Decks:** zentral in `protokolle/10_Geplante-Kaeufe-und-Ideen.md` (ID, Status; Kaufliste und Vormerkungen in `sammlung/kaufliste.csv` bzw. `vormerkungen.csv`); Details in `ideen/<deckname>-<thema>.md`; Soll-Stand und Register bleiben unverändert, bis der Nutzer meldet, dass das Deck nach der Freigabe physisch gebaut ist; dann Register aktualisieren und Einfügeblock für Moxfield ausgeben (Ablauf: `08_Deckbau-Verfahren`, Abschnitt 2)
 - **Begriffe:** Bestand = Deckkarten + Sammlung; Sammlung = freie Karten (`05_Datenbank-und-Tools`, Abschnitt 0)
-- **Bracket-Check:** Anzahl und Namen der Game Changer (in Bracket 3 max. 3), MLD, Extra Turns, 2-Karten-Combos – mit `mtg_db.py bracket` bzw. `deckbau.py pruefen`; dazu Einstufung nach Kriterien und Einschätzung mit Datum
-- **Abnahme:** Ergebnis der Bracket-3-Abnahme (`deckbau.py abnahme`) mit Datum und offenen Punkten – nach jedem gebuchten Deckumbau neu
+- **Bracket-Check:** Anzahl und Namen der Game Changer (in Bracket 3 max. 3, kein schnelles Mana), MLD, Extra Turns, 2-Karten-Combos (in Bracket 1–3 keine; Regeln vom 14.12.2026, `01a`) – mit `mtg_db.py bracket` bzw. `deckbau.py pruefen`; dazu Einstufung nach Kriterien und Einschätzung mit Datum
+- **Abnahme:** Ergebnis der Bracket-Abnahme (`deckbau.py abnahme`) mit Datum und offenen Punkten – nach jedem gebuchten Deckumbau neu
 - **Quelle/Stand:** Datum der Liste, aus der der Soll-Stand stammt (Moxfield-Erstübernahme, Scan oder gebuchte Änderung im Daten-Repo)
 - **Notizen:** Spielplan in einem Satz, offene Baustellen, Budget für nächste Stufe
 - **Moxfield-Themen und Beschreibung:** bei neuem oder stark geändertem Deck mitliefern – Themen nur aus der Liste in `profil/Moxfield-Beschreibungen.md` (Farbe/Gilde + Strategie, 4–6 Häkchen), Beschreibung höchstens 140 Zeichen mit Wert und Datum; Deckwert hier nachtragen

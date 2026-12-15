@@ -57,8 +57,24 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bewertung as B  # noqa: E402
 import mtg_db as M  # noqa: E402
 
+# EDHREC-Filter: EDHREC nutzt (Stand 15.12.2026) noch die alten Pfade; Bracket 5 (Unlimited) ≈ cEDH-Filter
 BRACKET_PFAD = {1: "exhibition", 2: "core", 3: "upgraded", 4: "optimized", 5: "cedh"}
-GC_LIMIT = {1: 0, 2: 0, 3: 3, 4: 99, 5: 99}
+# Harte Grenzen laut Commander Brackets Beta Update vom 14.12.2026 (01a): Game Changer, davon schnelles Mana
+# (Kategorie „Permanent Fast Mana“), gezielte 2-Karten-Combos, Extra-Turn-Karten, Massen-Landzerstörung
+BRACKET_REGELN = {
+    1: {"gc": 0, "fast": 0, "zwei": False, "xt": 1, "mld": False},
+    2: {"gc": 0, "fast": 0, "zwei": False, "xt": 1, "mld": False},
+    3: {"gc": 3, "fast": 0, "zwei": False, "xt": 1, "mld": False},
+    4: {"gc": 6, "fast": 3, "zwei": True, "xt": 99, "mld": False},
+    5: {"gc": 99, "fast": 99, "zwei": True, "xt": 99, "mld": True},
+}
+GC_LIMIT = {b: r["gc"] for b, r in BRACKET_REGELN.items()}
+FAST_LIMIT = {b: r["fast"] for b, r in BRACKET_REGELN.items()}
+# Game Changer der Kategorie „Permanent Fast Mana“ (12 Karten, 14.12.2026) – Scryfall kennt die Kategorien nicht
+FAST_MANA_GC = frozenset({
+    "Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond",
+    "Mana Vault", "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum"})
+REGELSTAND = "14.12.2026"
 ROLLEN = [("land", "Länder"), ("ramp", "Ramp"), ("ka", "Kartenvorteil"), ("gezielt", "Gezielte Interaktion"),
           ("massen", "Massen-Interaktion"), ("schutz", "Schutz"), ("tutor", "Tutor"), ("rekursion", "Rekursion")]
 ROLLE_NAME = dict(ROLLEN)
@@ -827,7 +843,7 @@ def bracket_zeile(con, cmdr, main, bracket=3):
                                      f" t.tag='mass-land-denial' AND t.oracle_id IN ({q})", oids)]
     xt = [r[0] for r in con.execute(f"SELECT DISTINCT c.name FROM tags t JOIN cards c USING(oracle_id) WHERE"
                                     f" t.tag='extra-turn' AND t.oracle_id IN ({q})", oids)]
-    combos_txt, zwei, alle_combos = [], [], []
+    combos_txt, zwei, strittig, alle_combos = [], [], [], []
     body = {"main": [{"card": M.front(c["name"]), "quantity": q_} for q_, c in main],
             "commanders": [{"card": M.front(c["name"]), "quantity": 1} for _, c in cmdr]}
     try:
@@ -837,20 +853,53 @@ def bracket_zeile(con, cmdr, main, bracket=3):
             karten = [u["card"]["name"] for u in cb.get("uses", [])]
             art = "2 Karten" if v.get("definitelyTwoCard") else "2 Karten (strittig)" if v.get("arguablyTwoCard") else f"{len(karten)} Karten"
             if v.get("definitelyTwoCard") or v.get("arguablyTwoCard"):
-                zwei.append(" + ".join(karten))
+                zwei.append(" + ".join(karten))     # seit 14.12.2026: auch strittige zählen (harte Grenze)
+                if not v.get("definitelyTwoCard"):
+                    strittig.append(" + ".join(karten))
             alle_combos.append(karten)
             combos_txt.append(f"{art}: {' + '.join(karten)} (Spellbook-Tag {cb.get('bracketTag')}, speed {v.get('speed')})")
         sb_tag = res.get("bracketTag")
     except Exception as e:
         sb_tag = f"nicht erreichbar ({e})"
         print(f"!! Commander Spellbook nicht erreichbar ({e}) – Combos ungeprüft", file=sys.stderr)
-    limit = GC_LIMIT.get(bracket, 3)
+    fast = [k for k in gc if M.front(k) in FAST_MANA_GC or k in FAST_MANA_GC]
+    bz = {"gc": gc, "fast": fast, "mld": mld, "xt": xt, "zwei": zwei, "strittig": strittig, "combos": combos_txt,
+          "combo_karten": alle_combos, "sb_tag": sb_tag, "body": body}
+    bz.update(bracket_zeile_text(bz, bracket))
+    return bz
+
+
+def bracket_zeile_text(bz, bracket):
+    """Bracket-Zeile und Grenzwert für das Ziel-Bracket (Regeln vom 14.12.2026)."""
+    limit, flim = GC_LIMIT.get(bracket, 3), FAST_LIMIT.get(bracket, 0)
+    gc, fast, xt, zwei, mld = bz["gc"], bz.get("fast", []), bz["xt"], bz["zwei"], bz["mld"]
     gc_txt = f"{len(gc)}/{limit if limit < 99 else '∞'} Game Changer" + (f" ({', '.join(gc)})" if gc else "")
-    zeile = (f"Bracket {bracket} – {gc_txt} – {'MLD: ' + ', '.join(mld) if mld else 'keine MLD'} – "
-             f"{'Extra Turns: ' + ', '.join(xt) if xt else 'keine Extra Turns'} – "
-             f"{'2-Karten-Combos: ' + '; '.join(zwei) if zwei else 'kein 2-Karten-Combo'}")
-    return {"gc": gc, "mld": mld, "xt": xt, "zwei": zwei, "combos": combos_txt, "combo_karten": alle_combos,
-            "sb_tag": sb_tag, "limit": limit, "zeile": zeile, "body": body}
+    if fast or 0 < flim < 99:
+        gc_txt += f", davon schnelles Mana {len(fast)}/{flim if flim < 99 else '∞'}"
+    zeile = (f"Bracket {bracket} ({BRACKET_NAME.get(bracket, '?')}) – {gc_txt} – "
+             f"{'MLD: ' + ', '.join(mld) if mld else 'keine MLD'} – "
+             f"{f'Extra Turns {len(xt)}: ' + ', '.join(xt) if xt else 'keine Extra Turns'} – "
+             f"{'2-Karten-Combos: ' + '; '.join(zwei) if zwei else 'keine 2-Karten-Combo'}"
+             + (" (strittig: " + "; ".join(bz["strittig"]) + ")" if bz.get("strittig") else ""))
+    return {"limit": limit, "fast_limit": flim, "zeile": zeile}
+
+
+def grenz_verstoesse(bz, bracket):
+    """Verstöße gegen die harten Grenzen eines Brackets (BRACKET_REGELN, Stand 14.12.2026) -> [Text]."""
+    r, v = BRACKET_REGELN[bracket], []
+    if len(bz["gc"]) > r["gc"]:
+        v.append(f"{len(bz['gc'])} Game Changer (Bracket {bracket} erlaubt {r['gc']})")
+    fast = bz.get("fast", [])
+    if len(fast) > r["fast"] and r["gc"]:
+        v.append(f"schnelles Mana ({', '.join(fast)}) – Bracket {bracket} erlaubt {r['fast']}")
+    if bz["zwei"] and not r["zwei"]:
+        v.append("2-Karten-Combo: " + "; ".join(bz["zwei"])
+                 + (" (laut Commander Spellbook strittig – zählt als Combo)" if bz.get("strittig") else ""))
+    if len(bz["xt"]) > r["xt"]:
+        v.append(f"{len(bz['xt'])} Extra-Turn-Karten ({', '.join(bz['xt'])}) – Bracket {bracket} erlaubt {r['xt']}")
+    if bz["mld"] and not r["mld"]:
+        v.append("MLD: " + ", ".join(bz["mld"]))
+    return v
 
 
 def interaktion_nach_ziel(con, main):
@@ -1004,12 +1053,10 @@ def cmd_pruefen(con, a):
     print(f"Commander Spellbook Einstufung: {bz['sb_tag']} ({SPELLBOOK.get(bz['sb_tag'], '?')})")
     for t in bz["combos"]:
         print("  Combo " + t)
-    if len(bz["gc"]) > bz["limit"]:
-        warn.append(f"{len(bz['gc'])} Game Changer – erlaubt in Bracket {a.bracket}: {bz['limit']}")
-    if a.bracket <= 3 and (bz["mld"] or bz["xt"]):
-        warn.append("MLD/Extra Turns in Bracket ≤ 3 prüfen")
-    if a.bracket <= 3 and bz["zwei"]:
-        warn.append("2-Karten-Combo vorhanden – in Bracket 3 nur, wenn nicht früh im Spiel möglich (Einschätzung nötig)")
+    for v in grenz_verstoesse(bz, a.bracket):
+        warn.append(f"Bracket {a.bracket} überschritten (Regeln {REGELSTAND}): {v}")
+    if len(bz["xt"]) == 1 and a.bracket <= 3:
+        warn.append(f"Extra-Turn-Karte {bz['xt'][0]}: erlaubt, aber nur ohne Rekursion/Wiederholung (Absicht prüfen)")
     if a.combos_fehlend:
         combos_fehlend(con, bz["body"], alle)
     pruefe_besitz(con, alle, main, ersetzt, getattr(a, "budget", None))
@@ -1020,7 +1067,7 @@ def cmd_pruefen(con, a):
 
 def beinahe_combos(con, body, alle):
     """Combos aus Commander Spellbook, denen genau 1 Karte fehlt -> [{karten, fehlt, tag, zwei, status}] oder None
-    (nicht erreichbar). zwei = die Combo hat nur 2 Karten (Bracket 3: „kein frühes 2-Karten-Combo“)."""
+    (nicht erreichbar). zwei = die Combo hat nur 2 Karten (seit 14.12.2026 in Bracket 1–3 gar nicht erlaubt)."""
     try:
         r = M.get_json("https://backend.commanderspellbook.com/find-my-combos", body)
     except Exception as e:
@@ -1577,7 +1624,8 @@ def upgrade_ausgabe(con, ctx, kand, stoert, t, kauf_alt, zp, a):
         for x, k in kaeufe:
             fuellt = any(r in soll and zaehl[r] < soll[r][0] for r in k["rollen"])
             wk = B.wirkung(k["b"]["wert"], fuellt)
-            gc_zu = bool(k["c"]["gc"]) and gc_n >= GC_LIMIT.get(a.bracket, 3)
+            gc_zu = bool(k["c"]["gc"]) and (gc_n >= GC_LIMIT.get(a.bracket, 3) or (
+                k["c"]["name"] in FAST_MANA_GC and FAST_LIMIT.get(a.bracket, 0) == 0))
             delta = max(k["b"]["wert"] - x["b"]["wert"], 0.01)
             print(f"  {k['c']['name']}: {k['c']['eur']:.2f} € · Wirkung {wk} · Klasse {B.klasse(wk, k['c']['eur'], gc_zu)}"
                   f" · {de(k['c']['eur'] / delta)} € je Wertpunkt (Δ {de(delta)})")
@@ -1605,6 +1653,10 @@ def upgrade_ausgabe(con, ctx, kand, stoert, t, kauf_alt, zp, a):
           + (f" | verfügbar: {', '.join(gc_frei)}" if gc_frei else ""))
     if len(gc_deck) + len(gc_neu) > limit:
         print(f"  !! mehr als {limit} Game Changer – Paare anpassen")
+    fast_n = [k for k in gc_deck + gc_neu if k in FAST_MANA_GC]
+    if len(fast_n) > FAST_LIMIT.get(a.bracket, 0):
+        print(f"  !! schnelles Mana über der Grenze von Bracket {a.bracket} ({', '.join(fast_n)}; erlaubt "
+              f"{FAST_LIMIT.get(a.bracket, 0)}) – Paare anpassen")
     print("\nOracle-Text der vorgeschlagenen Karten (Pflicht: Beschreibung im Vorschlag nur hieraus):\n")
     print("\n\n".join(oracle_block(con, k["c"]) for _, k, *_ in t.paare))
     print("\nOracle-Text der Karten, die raus sollen (auch die Raus-Begründung nur hieraus):\n")
@@ -1785,17 +1837,15 @@ def abnahme_punkte(d, basis=None):
     pk = []
     pk.append(("Deck legal (100 Karten, Singleton, Farbidentität, Banlist)",
                "; ".join(d["legal"]) or "ok", "✗" if d["legal"] else "✓"))
-    hart = []
-    if len(bz["gc"]) > bz["limit"]:
-        hart.append(f"{len(bz['gc'])} Game Changer (erlaubt {bz['limit']})")
-    if bz["mld"]:
-        hart.append("MLD: " + ", ".join(bz["mld"]))
-    if bz["xt"]:
-        hart.append("Extra Turns: " + ", ".join(bz["xt"]))
-    status = "✗" if hart else ("offen" if bz["zwei"] else "✓")
-    pk.append(("Harte Grenzen (Game Changer, MLD, Extra-Turn-Ketten, frühe 2-Karten-Combos)",
-               "; ".join(hart) or (f"2-Karten-Combo prüfen (früh?): {'; '.join(bz['zwei'])}" if bz["zwei"] else
-                                   f"{len(bz['gc'])}/{bz['limit']} Game Changer, keine MLD/Extra Turns/2-Karten-Combos"),
+    hart = grenz_verstoesse(bz, d.get("bracket", 3))
+    ok_txt = (f"{len(bz['gc'])}/{bz['limit'] if bz['limit'] < 99 else '∞'} Game Changer"
+              + (f" (schnelles Mana {len(bz.get('fast', []))})" if bz.get("fast") else "")
+              + (", keine 2-Karten-Combo" if not bz["zwei"] else "") + (", keine MLD" if not bz["mld"] else "")
+              + (f", Extra Turns {len(bz['xt'])}" if bz["xt"] else ", keine Extra Turns"))
+    status = "✗" if hart else ("offen" if len(bz["xt"]) == 1 and d.get("bracket", 3) <= 3 else "✓")
+    pk.append((f"Harte Grenzen Bracket {d.get('bracket', 3)} (Regeln {REGELSTAND}: Game Changer, schnelles Mana, "
+               "2-Karten-Combos, Extra Turns, MLD)",
+               "; ".join(hart) or (ok_txt + (" – Extra-Turn-Karte nur ohne Rekursion" if status == "offen" else "")),
                status))
     unter = [f"{ROLLE_NAME[k]} {z[k]}/{ak['soll'][k][0]}" for k in KERN if z[k] < ak["soll"][k][0]]
     pk.append((f"Rollen auf Richtwert ({ak['soll']['ramp'][2]})", "; ".join(unter) or "alle Rollen ≥ Minimum",
@@ -2086,36 +2136,34 @@ def cmd_partner(con, a):
 
 
 # ----------------------------------------------------------------- Bracket-Wächter (V1.9, 08 Abschnitt 2c)
-BRACKET_NAME = {1: "Exhibition", 2: "Core", 3: "Upgraded", 4: "Optimized", 5: "cEDH"}
+BRACKET_NAME = {1: "Exhibition", 2: "Battlecruiser", 3: "Clash", 4: "High-Power", 5: "Unlimited"}
+BRACKET_ZUEGE = {1: "≈ 9", 2: "≈ 8", 3: "≈ 7", 4: "≈ 5", 5: "jederzeit"}
 
 
 def bracket_einstufung(bz):
-    """Ausgangsbracket aus den harten Grenzen (01a): das niedrigste Bracket, dessen Grenzen das Deck einhält.
-    -> {stufe, gruende, offen}. 1 gegen 2, 4 gegen 5 und „früh“ bei Combos bleiben Einschätzung (offen)."""
-    gc, xt, zwei, mld = bz["gc"], bz["xt"], bz["zwei"], bz["mld"]
-    gruende, offen = [], []
-    if mld:
-        gruende.append("MLD: " + ", ".join(mld))
-    if len(gc) > 3:
-        gruende.append(f"{len(gc)} Game Changer (Bracket 3 erlaubt 3)")
-    if len(xt) >= 2:
-        gruende.append(f"{len(xt)} Extra-Turn-Karten ({', '.join(xt)}) – Kette möglich")
-    if gruende:
-        stufe = 4
-        offen.append("4 oder 5 (cEDH) ist Einschätzung")
-    elif gc or zwei:
-        stufe = 3
-        if gc:
-            gruende.append(f"{len(gc)} Game Changer ({', '.join(gc)})")
-        if zwei:
-            gruende.append("2-Karten-Combo: " + "; ".join(zwei))
-            offen.append("Combo früh möglich? Dann Bracket 4 (Einschätzung)")
+    """Ausgangsbracket aus den harten Grenzen (01a, Regeln vom 14.12.2026): das niedrigste Bracket, dessen Grenzen
+    das Deck einhält. -> {stufe, gruende, offen}. 1 gegen 2, 4 gegen 5 und das Tempo bleiben Einschätzung (offen)."""
+    gc, xt = bz["gc"], bz["xt"]
+    stufe = next(b for b in (2, 3, 4, 5) if not grenz_verstoesse(bz, b))
+    offen = []
+    if stufe >= 4:
+        gruende = grenz_verstoesse(bz, stufe - 1)
+        if stufe == 4:
+            offen.append("5 (Unlimited), wenn das Deck ohne Rücksicht auf Grenzen bzw. auf cEDH-Niveau gebaut ist "
+                         "(Einschätzung)")
+        if bz.get("strittig") and not grenz_verstoesse({**bz, "zwei": [], "strittig": []}, 3):
+            offen.append("einziger Grund ist eine strittige 2-Karten-Combo – nach den Regeln vom 14.12.2026 zählt "
+                         "sie (Absicht); eine Karte der Combo raus → Bracket 3")
+    elif stufe == 3:
+        gruende = [f"{len(gc)} Game Changer ({', '.join(gc)}), kein schnelles Mana, keine 2-Karten-Combo"]
+        offen.append("Bracket 3 erwartet ≈ 7 Züge – gewinnt das Deck regelmäßig bis Zug 6, gehört es in Bracket 4 "
+                     "(Einschätzung)")
     else:
-        stufe = 2
-        gruende.append("keine Game Changer, keine MLD, keine Extra-Turn-Ketten, kein 2-Karten-Combo")
+        gruende = ["keine Game Changer, keine 2-Karten-Combo, höchstens eine Extra-Turn-Karte, keine MLD"]
         offen.append("1 statt 2, wenn das Deck klar Thema vor Stärke spielt (Einschätzung)")
-    if len(xt) == 1:
-        offen.append(f"Extra-Turn-Karte {xt[0]} – keine Kette allein, beim Spielplan prüfen")
+    if len(xt) == 1 and stufe <= 3:
+        offen.append(f"Extra-Turn-Karte {xt[0]} – eine ist erlaubt, aber nicht mit Rekursion/Wiederholung "
+                     "(sonst Bracket 4)")
     tag = bz.get("sb_tag")
     if isinstance(tag, str) and tag.startswith("nicht erreichbar"):
         offen.append("2-Karten-Combos ungeprüft (Commander Spellbook nicht erreichbar) – später nachholen")
@@ -2130,19 +2178,23 @@ def bracket_waechter(alt, neu, ziel):
     a, n = alt["ein"]["stufe"], neu["ein"]["stufe"]
     ba, bn = alt["bz"], neu["bz"]
     menge = lambda l: {frozenset(x.split(" + ")) for x in l}
-    ausloeser = [(k, "neuer Game Changer", "hoch") for k in bn["gc"] if k not in ba["gc"]]
+    ausloeser = [(k, "neuer Game Changer" + (", schnelles Mana" if k in bn.get("fast", []) else ""), "hoch")
+                 for k in bn["gc"] if k not in ba["gc"]]
     ausloeser += [(k, "MLD", "hoch") for k in bn["mld"] if k not in ba["mld"]]
     ausloeser += [(k, "Extra Turn", "hoch") for k in bn["xt"] if k not in ba["xt"]]
     neue_combos = menge(bn["zwei"]) - menge(ba["zwei"])
     ausloeser += [(" + ".join(sorted(c)), "neue 2-Karten-Combo", "hoch") for c in neue_combos]
     ausloeser += [(k, "Game Changer geht raus", "runter") for k in ba["gc"] if k not in bn["gc"]]
+    ausloeser += [(" + ".join(sorted(c)), "2-Karten-Combo aufgelöst", "runter")
+                  for c in menge(ba["zwei"]) - menge(bn["zwei"])]
     warn, hinw = [], []
-    # V1.9.9: neue Combos mit 3 oder mehr Karten – kein Bracket-Wechsel (späte Combos sind in Bracket 3 erlaubt),
-    # aber nie stumm: im Vorschlag nennen, Spielgruppe informieren (Fund 09.11.2026: 4-Karten-Endlos-Combo blieb unbemerkt)
+    # V1.9.9: neue Combos mit 3 oder mehr Karten – kein Bracket-Wechsel (auch nach den Regeln vom 14.12.2026 nur
+    # 2-Karten-Combos gesperrt), aber nie stumm: im Vorschlag nennen, Spielgruppe informieren
     gross = lambda bz: {frozenset(k) for k in bz.get("combo_karten", []) if len(k) > 2}
     for c in sorted(gross(bn) - gross(ba), key=lambda c: sorted(c)):
         hinw.append(f"ℹ neue Combo mit {len(c)} Karten: {' + '.join(sorted(c))} – kein Bracket-Wechsel "
-                    "(späte Combos erlaubt), aber im Vorschlag nennen und die Spielgruppe informieren")
+                    "(nur 2-Karten-Combos sind in Bracket 1–3 gesperrt), aber im Vorschlag nennen und die Spielgruppe "
+                    "informieren")
     if ziel == a:
         if n > a:
             warn.append(f"⚠ Bracket-Wechsel: der Entwurf geht von Bracket {a} auf {n} – "
@@ -2151,9 +2203,6 @@ def bracket_waechter(alt, neu, ziel):
             warn.append(f"⚠ Bracket-Wechsel nach unten: harte Grenzen jetzt Bracket {n} statt {a} – "
                         + ("; ".join(f"{k} ({g})" for k, g, r in ausloeser if r == "runter") or "Merkmale fehlen")
                         + " · spürbar schwächer? (Stärke-Index vergleichen)")
-        elif neue_combos:
-            warn.append("⚠ neue 2-Karten-Combo im selben Bracket – früh möglich? Sonst Bracket-Wechsel: "
-                        + "; ".join(" + ".join(sorted(c)) for c in neue_combos))
     else:
         hinw.append(f"Ziel-Bracket {ziel} ≠ Ausgangsbracket {a}: gewollter Umbau – keine Wechsel-Warnung")
         if n > ziel:
@@ -2179,13 +2228,13 @@ def cmd_bracket(con, a):
     alt = {"bz": bracket_zeile(con, cmdr, main, a.ziel or 3)}
     alt["ein"] = bracket_einstufung(alt["bz"])
     if a.ausgang and a.ausgang != alt["ein"]["stufe"]:      # Einschätzung (Deckregister) statt der harten Grenzen
-        alt["ein"]["offen"] = [o for o in alt["ein"]["offen"] if not o.startswith(("1 statt 2", "4 oder 5"))]
+        alt["ein"]["offen"] = [o for o in alt["ein"]["offen"] if not o.startswith(("1 statt 2", "5 (Unlimited)"))]
         alt["ein"]["offen"].insert(0, f"harte Grenzen: Bracket {alt['ein']['stufe']} – Ausgangsbracket {a.ausgang} "
                                       "nach Einschätzung (--ausgang)")
         alt["ein"]["stufe"] = a.ausgang
     ziel = a.ziel or alt["ein"]["stufe"]
     print(f"Bracket-Wächter {os.path.basename(pfad)} | {cname_von(cmdr)} | Stand {time.strftime('%d.%m.%Y')} "
-          "(Grenzen laut 01a; Game Changer aus den Scryfall-Daten der Datenbank)")
+          f"(Grenzen laut 01a, Regeln vom {REGELSTAND}; Game Changer aus den Scryfall-Daten der Datenbank)")
     print(f"\nAusgangsbracket: {bracket_text(alt['ein'], alt['bz'])}")
     for o in alt["ein"]["offen"]:
         print(f"  offen (Einschätzung): {o}")
@@ -2315,8 +2364,9 @@ Grundregeln dieses Laufs:
 Vorgaben des Nutzers:
 - Ausgangsdeck (Commander nach der Leerzeile am Ende): {ordner}/ausgangsdeck.txt{neubau}
 - Commander: {commander}
-- Format: Commander, Ziel-Bracket {bracket} (offizielle Brackets: max. 3 Game Changer in Bracket 3, keine MLD,
-  keine Extra-Turn-Ketten, keine 2-Karten-Combos, die früh zusammenkommen)
+- Format: Commander, Ziel-Bracket {bracket} (offizielle Brackets, Stand 14.12.2026 – Bracket 3 „Clash“: max. 3 Game
+  Changer, davon keiner aus „Permanent Fast Mana“, keine 2-Karten-Combos, höchstens eine Extra-Turn-Karte ohne
+  Rekursion, keine MLD; Bracket 4 „High-Power“: max. 6 Game Changer, davon max. 3 schnelles Mana, keine MLD)
 - Wünsche des Nutzers im Wortlaut (zeigen, was er will): {wortlaut}
 - Upgrade-Richtung (Zusammenfassung, mit dem Nutzer abgestimmt; ergänzt Richtwerte und Lücken): {ziel}
 - Beides zusammen lesen: Der Wortlaut zeigt die Absicht, die Zusammenfassung die fachliche Umsetzung. Widersprechen

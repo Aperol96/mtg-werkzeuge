@@ -143,15 +143,23 @@ def test_bracket_einstufung_und_waechter():
     """Bracket-Wächter (V1.9): Ausgangsbracket aus den harten Grenzen, Warnung nur bei ungewolltem Wechsel."""
     import deckbau as D
 
-    def bz(gc=(), mld=(), xt=(), zwei=(), tag=None):
-        return {"gc": list(gc), "mld": list(mld), "xt": list(xt), "zwei": list(zwei), "sb_tag": tag}
+    def bz(gc=(), mld=(), xt=(), zwei=(), tag=None, fast=(), strittig=()):
+        return {"gc": list(gc) + [f for f in fast if f not in gc], "fast": list(fast), "mld": list(mld),
+                "xt": list(xt), "zwei": list(zwei), "strittig": list(strittig), "sb_tag": tag}
+    # Regeln vom 14.12.2026 (01a)
     assert D.bracket_einstufung(bz())["stufe"] == 2
     assert D.bracket_einstufung(bz(gc=["Demonic Tutor"]))["stufe"] == 3
-    assert D.bracket_einstufung(bz(zwei=["A + B"]))["stufe"] == 3
+    assert D.bracket_einstufung(bz(zwei=["A + B"]))["stufe"] == 4             # 2-Karten-Combo: nie mehr Bracket 3
     assert D.bracket_einstufung(bz(gc=["a", "b", "c", "d"]))["stufe"] == 4
-    assert D.bracket_einstufung(bz(mld=["Armageddon"]))["stufe"] == 4
-    assert D.bracket_einstufung(bz(xt=["Time Warp"]))["stufe"] == 2          # eine Karte ist noch keine Kette
+    assert D.bracket_einstufung(bz(gc=list("abcdefg")))["stufe"] == 5         # mehr als 6 Game Changer
+    assert D.bracket_einstufung(bz(fast=["Mox Opal"]))["stufe"] == 4          # schnelles Mana: erst ab Bracket 4
+    assert D.bracket_einstufung(bz(fast=["Mox Opal", "Mox Amber", "Chrome Mox", "Mana Vault"]))["stufe"] == 5
+    assert D.bracket_einstufung(bz(mld=["Armageddon"]))["stufe"] == 5         # MLD nur noch in Bracket 5
+    assert D.bracket_einstufung(bz(xt=["Time Warp"]))["stufe"] == 2          # eine Extra-Turn-Karte ist erlaubt
     assert D.bracket_einstufung(bz(xt=["Time Warp", "Temporal Mastery"]))["stufe"] == 4
+    e = D.bracket_einstufung(bz(gc=["X"], zwei=["A + B"], strittig=["A + B"]))
+    assert e["stufe"] == 4 and any("strittig" in g for g in e["gruende"]) and any("Bracket 3" in o for o in e["offen"])
+    assert D.BRACKET_NAME[3] == "Clash" and D.GC_LIMIT[4] == 6 and D.FAST_LIMIT[3] == 0
 
     def stand(**k):
         b = bz(**k)
@@ -162,12 +170,24 @@ def test_bracket_einstufung_und_waechter():
     # letzter Game Changer geht raus: 3 -> 2 -> Warnung nach unten
     warn, _, _ = D.bracket_waechter(stand(gc=["Demonic Tutor"]), stand(), 3)
     assert warn and "nach unten" in warn[0]
-    # neue 2-Karten-Combo im selben Bracket -> Warnung (früh?)
-    warn, _, _ = D.bracket_waechter(stand(gc=["X"]), stand(gc=["X"], zwei=["A + B"]), 3)
-    assert warn and "2-Karten-Combo" in warn[0]
-    # gleiche Combo in anderer Reihenfolge ist nicht neu
-    warn, _, _ = D.bracket_waechter(stand(zwei=["A + B"]), stand(zwei=["B + A"]), 3)
+    # neue 2-Karten-Combo in Bracket 3 -> Wechsel auf 4
+    warn, _, ausl = D.bracket_waechter(stand(gc=["X"]), stand(gc=["X"], zwei=["A + B"]), 3)
+    assert warn and "3 auf 4" in warn[0] and ("A + B", "neue 2-Karten-Combo", "hoch") in ausl
+    # neues schnelles Mana in Bracket 3 -> Wechsel auf 4
+    warn, _, ausl = D.bracket_waechter(stand(gc=["X"]), stand(gc=["X"], fast=["Mox Opal"]), 3)
+    assert warn and "3 auf 4" in warn[0] and ("Mox Opal", "neuer Game Changer, schnelles Mana", "hoch") in ausl
+    # Combo aufgelöst: 4 -> 3 (Ziel 3 = gewollter Umbau, keine Warnung)
+    warn, _, ausl = D.bracket_waechter(stand(gc=["X"], zwei=["A + B"]), stand(gc=["X"]), 3)
+    assert not warn and ("A + B", "2-Karten-Combo aufgelöst", "runter") in ausl
+    # neue 2-Karten-Combo in Bracket 4 ist erlaubt
+    warn, _, _ = D.bracket_waechter(stand(zwei=["C + D"]), stand(zwei=["C + D", "A + B"]), 4)
     assert not warn
+    # gleiche Combo in anderer Reihenfolge ist nicht neu
+    warn, _, _ = D.bracket_waechter(stand(zwei=["A + B"]), stand(zwei=["B + A"]), 4)
+    assert not warn
+    # dieselbe Combo bei Ziel 3: der Entwurf bleibt über dem Ziel -> Warnung
+    warn, _, _ = D.bracket_waechter(stand(zwei=["A + B"]), stand(zwei=["B + A"]), 3)
+    assert warn and "überschreitet" in warn[0]
     # Ziel ≠ Ausgang: Umbau aufs Ziel ist gewollt, nur Überschreiten warnt
     warn, hinw, _ = D.bracket_waechter(stand(), stand(gc=["Demonic Tutor"]), 3)
     assert not warn and "gewollter Umbau" in hinw[0]

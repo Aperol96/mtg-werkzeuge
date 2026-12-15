@@ -134,16 +134,17 @@ Regeln:
 Wunsch: Bei jedem Bau und jedem Upgrade wird im Gespräch gefragt, welches Bracket das Deck erreichen soll; Claude bietet an, alle Brackets zu erklären. Bei bestehenden Decks prüft Claude vorher, in welchem Bracket das Deck heute steht. Sind Wunsch und Ausgangsbracket gleich, warnt Claude, sobald eine Änderung das Bracket verschieben würde.
 
 **1. Ausgangsbracket messen** (nur bestehende Decks; in Stufe A, sobald die Datenbank steht, vor der Frage nach dem Ziel-Bracket)
-- Werkzeug: `deckbau.py bracket <deck>` – liest Game Changer, MLD, Extra Turns und 2-Karten-Combos (Commander Spellbook) und stuft nach den harten Grenzen aus `01a` ein (Stand live prüfen, Datum nennen); dazu die Spalte „Bracket nach Kriterien / Einschätzung“ im Deckregister (`protokoll.py register --deck`). Weicht die Einschätzung im Register von den harten Grenzen ab, gilt sie mit `--ausgang <B>`.
+- Werkzeug: `deckbau.py bracket <deck>` – liest Game Changer (davon schnelles Mana), MLD, Extra Turns und 2-Karten-Combos (Commander Spellbook) und stuft nach den harten Grenzen aus `01a` (Regeln vom 14.12.2026) ein (Stand live prüfen, Datum nennen); dazu die Spalte „Bracket nach Kriterien / Einschätzung“ im Deckregister (`protokoll.py register --deck`). Weicht die Einschätzung im Register von den harten Grenzen ab, gilt sie mit `--ausgang <B>`.
 - Einstufung (so rechnet das Werkzeug) – das niedrigste Bracket, dessen Grenzen das Deck einhält:
 
 | Befund (Daten) | Ausgangsbracket |
 |---|---|
-| keine Game Changer, keine MLD, keine Extra-Turn-Ketten, keine gezielten 2-Karten-Combos | 2 – oder 1, wenn das Deck erkennbar Thema vor Stärke spielt (Einschätzung) |
-| 1–3 Game Changer oder eine 2-Karten-Combo, die nicht früh zusammenkommt; keine MLD, keine Extra-Turn-Ketten | 3 |
-| mehr als 3 Game Changer, MLD oder zwei und mehr Extra-Turn-Karten (Kette möglich) – eine früh mögliche 2-Karten-Combo nach Einschätzung | 4 – 5 nur, wenn das Deck erkennbar auf cEDH-Niveau gebaut ist (Einschätzung) |
+| keine Game Changer, keine 2-Karten-Combo, höchstens eine Extra-Turn-Karte, keine MLD | 2 Battlecruiser – oder 1 Exhibition, wenn das Deck erkennbar Thema vor Stärke spielt (Einschätzung) |
+| 1–3 Game Changer, keiner davon schnelles Mana; keine 2-Karten-Combo, höchstens eine Extra-Turn-Karte, keine MLD | 3 Clash |
+| 4–6 Game Changer, 1–3 schnelles Mana, eine 2-Karten-Combo (auch „strittig“ laut Spellbook) oder zwei und mehr Extra-Turn-Karten; keine MLD | 4 High-Power – 5, wenn das Deck erkennbar ohne Rücksicht auf Grenzen bzw. auf cEDH-Niveau gebaut ist (Einschätzung) |
+| mehr als 6 Game Changer, mehr als 3 schnelles Mana oder MLD | 5 Unlimited |
 
-- Die harten Grenzen sind Daten; 1 gegen 2, 4 gegen 5 und „früh“ bei Combos sind Einschätzung und werden so gekennzeichnet. Brackets beschreiben die Absicht: Wirkt ein Deck ohne Game Changer deutlich stärker als Bracket 2 (Spellbook-Einstufung, Tutoren, Kurve, Stärke-Index), sagt Claude das ehrlich.
+- Die harten Grenzen sind Daten und gelten im Projekt hart (Admin, 15.12.2026); 1 gegen 2, 4 gegen 5 und das Tempo (Bracket 3 ≈ 7 Züge – gewinnt das Deck regelmäßig bis Zug 6, gehört es in 4) sind Einschätzung und werden so gekennzeichnet. Brackets beschreiben die Absicht: Wirkt ein Deck ohne Game Changer deutlich stärker als Bracket 2 (Spellbook-Einstufung, Tutoren, Kurve, Stärke-Index), sagt Claude das ehrlich.
 - Weicht die Messung vom Register ab, nennt Claude beides in einem Satz („Register: Bracket 3 · gemessen: 2 – keine Game Changer“).
 - Ausgabe vor der Frage, eine Zeile: „Dein Deck steht heute in Bracket X – <Grund aus der Bracket-Zeile>.“
 
@@ -155,12 +156,12 @@ Wunsch: Bei jedem Bau und jedem Upgrade wird im Gespräch gefragt, welches Brack
 **3. Bracket-Wächter** (Stufen B und C, jede Änderung)
 - **Werkzeug:** `deckbau.py bracket <Soll-Stand> --neu <Entwurf> [--ziel <B>] [--ausgang <B>]` – vergleicht beide Stände gegen das Ziel-Bracket, nennt die auslösenden Karten und je Karte bis zu vier Karten gleicher Rolle ohne Game Changer, MLD und Extra Turns (freie zuerst). Läuft nach jedem Entwurf in Stufe B und nach jeder Anpassung in Stufe C; die Warnungen übernimmt Claude wörtlich in den Vorschlag.
 - **Ziel = Ausgangsbracket:** Jedes Tauschpaar und jede Anpassung wird darauf geprüft, ob sie das Bracket verschiebt:
-  - **nach oben:** erster bzw. zusätzlicher Game Changer über die Grenze des Brackets (in Bracket 1–2 schon der erste), MLD, Extra-Turn-Karte, eine neue 2-Karten-Combo (auch eine Beinahe-Combo, die die neue Karte vervollständigt) oder eine Combo, die dadurch früher zusammenkommt;
-  - **nach unten:** eine Änderung, nach der das Deck die Merkmale seines Brackets verliert und spürbar schwächer wird (z. B. der letzte Game Changer geht in Bracket 3) – Bracket-Treue heißt auch „im Bracket maximal stark“.
+  - **nach oben:** erster bzw. zusätzlicher Game Changer über die Grenze des Brackets (in Bracket 1–2 schon der erste, in Bracket 3 jede Karte schnelles Mana), MLD, eine zweite Extra-Turn-Karte oder Rekursion für die erste, eine neue 2-Karten-Combo (auch eine Beinahe-Combo, die die neue Karte vervollständigt) oder eine Combo, die das Deck dadurch deutlich schneller macht;
+  - **nach unten:** eine Änderung, nach der das Deck die Merkmale seines Brackets verliert und spürbar schwächer wird (z. B. der letzte Game Changer geht in Bracket 3, die einzige 2-Karten-Combo eines Bracket-4-Decks wird aufgelöst) – Bracket-Treue heißt auch „im Bracket maximal stark“.
   - Warnung direkt am Paar und gesammelt bei der Bracket-Zeile: „⚠ Bracket-Wechsel: <Karte> macht aus Bracket X → Y (<Grund>).“ Dazu eine Alternative mit gleicher Rolle, die im Bracket bleibt (`alternativen`), wenn es eine gibt.
   - Claude setzt eine solche Änderung **nicht stillschweigend** um: Im Vorschlag steht die Alternative; der Nutzer entscheidet „Alternative nehmen (Empfehlung) · Karte trotzdem, Ziel-Bracket ändern“. Ändert er das Ziel, gilt der nächste Punkt und die Recherche läuft für die neue Richtung neu (Stufe C).
 - **Ziel ≠ Ausgangsbracket:** Der Umbau zielt bewusst auf das neue Bracket – Verschiebungen dorthin sind gewollt und keine Warnung. Die Bracket-Zeile zeigt „Bracket X → Y (Ziel Y)“; gewarnt wird nur, wenn der Entwurf das Ziel überschreitet oder nicht erreicht (z. B. Ziel 3, aber 4 Game Changer; Ziel 2, aber noch ein Game Changer im Deck – er geht raus und wird ersetzt).
-- **Neue Combo mit 3 oder mehr Karten**: kein Bracket-Wechsel – späte Combos sind in Bracket 3 erlaubt –, aber nie stumm. Der Wächter nennt sie als Hinweis „ℹ neue Combo mit N Karten: …“; Claude nennt sie im Vorschlag mit Teilen und Ablauf und rät, die Spielgruppe zu informieren. Ist sie früh möglich (Spellbook-Speed, Tutoren), gilt sie wie eine 2-Karten-Combo (Einschätzung).
+- **Neue Combo mit 3 oder mehr Karten**: kein Bracket-Wechsel – gesperrt sind in Bracket 1–3 nur 2-Karten-Combos –, aber nie stumm. Der Wächter nennt sie als Hinweis „ℹ neue Combo mit N Karten: …“; Claude nennt sie im Vorschlag mit Teilen und Ablauf und rät, die Spielgruppe zu informieren. Ist sie früh möglich (Spellbook-Speed, Tutoren), gilt sie wie eine 2-Karten-Combo (Einschätzung).
 - **Neues Deck:** kein Ausgangsbracket; der Wächter prüft jeden Entwurf gegen das Ziel-Bracket (Grundsatz 5).
 - Die Abnahme (8a) läuft mit dem Ziel-Bracket.
 
@@ -198,7 +199,7 @@ Zuerst `deckbau.py commander "<Name>" --bracket <B>` ausführen: Oracle-Text, Pr
 
 **Bedingte und optionale Fragen** (nur was relevant ist; Abschnitt 2b)
 - Pflichtkarten / Lieblingskarten? Karten oder Mechaniken, die er nicht will (Stax, Diebstahl, Infect, Gruppen-Hug …)?
-- Game Changer: Sollen die 3 Bracket-3-Slots genutzt werden? (freie Game Changer aus der Sammlung zeigen)
+- Game Changer: Sollen die 3 Bracket-3-Slots genutzt werden? (freie Game Changer aus der Sammlung zeigen; schnelles Mana zählt in Bracket 3 nicht als Option)
 - Spielgruppe: Was spielen die anderen, was nervt? → Bedrohungsprofil (Artefakte, Verzauberungen, Friedhof, große Kreaturen, Combos; Archetypen als Gegner: `11`, Abschnitt 3.6) bestimmt den Interaktionsmix.
 
 ## 6. Phase 3 – Steckbrief und Machbarkeit
@@ -264,7 +265,7 @@ Ein Deck ist erst fertig, wenn es die Abnahme besteht – neu gebaut oder nach e
 | # | Prüfpunkt | bestanden, wenn … |
 |---|---|---|
 | 1 | Deck legal | 100 Karten, Singleton, Farbidentität, Banlist |
-| 2 | Harte Grenzen | ≤ 3 Game Changer, keine Massen-Landzerstörung, keine Extra-Turn-Ketten; 2-Karten-Combos → „offen“ (Claude prüft, ob sie früh gewinnen; dann nicht bestanden) |
+| 2 | Harte Grenzen (Regeln 14.12.2026, `01a`) | Grenzen des Ziel-Brackets – Bracket 3: ≤ 3 Game Changer, kein schnelles Mana, **keine 2-Karten-Combo** (auch „strittig“ laut Spellbook → nicht bestanden), höchstens eine Extra-Turn-Karte, keine MLD; eine einzelne Extra-Turn-Karte → „offen“ (Rekursion im Deck?) |
 | 3 | Rollen auf Richtwert | jede Kernrolle (Länder, Ramp, Kartenvorteil, gezielte und Massen-Interaktion, Schutz) ≥ Minimum des Ziel-Archetyps |
 | 4 | Interaktion nach Ziel und Tempo | Kreatur ≥ 5, Artefakt ≥ 2, Verzauberung ≥ 2, Friedhof ≥ 1 und ≥ 4 Interaktion mit Instant-Tempo (seit V1.11 Abnahme-Punkt, vorher nur Warnung in `pruefen`; Einschätzung, vorläufig) |
 | 5 | Siegwege | ≥ 2 Siegwege mit konkreten Karten (Kampf/Go-wide, Drain/Aristokraten, Voltron, große Kreaturen, Direktschaden, alternativer Sieg, Mill, Combo) |
@@ -291,7 +292,7 @@ Ein Deck ist erst fertig, wenn es die Abnahme besteht – neu gebaut oder nach e
 - Kurve zu hoch (Ø MV > 3,5) ohne Ausgleich
 - zu wenige Farbquellen, zu viele getappte Länder, Doppel-Pips ohne Quellen
 - Friedhofs-Hate fehlt, obwohl die Spielgruppe Friedhof spielt
-- Bracket-Verstöße: 4. Game Changer, frühe 2-Karten-Combos, MLD, Extra-Turn-Ketten – die Abnahme (8a) prüft sie
+- Bracket-Verstöße: 4. Game Changer, schnelles Mana, jede 2-Karten-Combo, MLD, zweite Extra-Turn-Karte – die Abnahme (8a) prüft sie
 - Bracket ungewollt verschoben (Ziel = Ausgangsbracket), z. B. erster Game Changer in Bracket 2, vervollständigte Beinahe-Combo, letzter Game Changer raus – Bracket-Wächter (2c)
 - neue Combo mit 3 oder mehr Karten unbemerkt im Deck – der Wächter nennt sie als Hinweis; im Vorschlag erklären, Spielgruppe informieren
 - Singleton- oder Farbidentitätsfehler; Karten, die schon in anderen Decks stecken oder in `10` vorgemerkt sind
